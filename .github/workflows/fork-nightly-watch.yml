@@ -71,7 +71,9 @@ jobs:
         run: node scripts/fork/attention.mjs
   stall-gate:
     needs: attention
-    if: needs.attention.outputs.stalled == 'true'
+    # recover is skipped on Fork stack refresh events; always() prevents GitHub Actions' implicit
+    # success() from propagating that skipped ancestor and silently skipping the gate.
+    if: always() && needs.attention.result == 'success' && needs.attention.outputs.stalled == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

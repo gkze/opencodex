@@ -121,6 +121,6 @@ test('stallSummary tracks consecutive failures across refresh and publish and es
 test('watch workflow gates consecutive stalls visibly without extra write permissions', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/fork-nightly-watch.yml', import.meta.url), 'utf8');
   assert.match(workflow, /stall-gate:/);
-  assert.match(workflow, /needs\.attention\.outputs\.stalled == 'true'/);
+  assert.match(workflow, /always\(\) && needs\.attention\.result == 'success' && needs\.attention\.outputs\.stalled == 'true'/);
   assert.match(workflow, /::error title=Fork nightly stalled::/);
 });
