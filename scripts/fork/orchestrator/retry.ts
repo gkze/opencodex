@@ -17,10 +17,10 @@ export const dispatchWithRetry = <A, E, R>(
   return yield* Effect.die("unreachable worker attempt")
 })
 
-/** GitHub-side failures that say nothing about the ref being pushed: a 5xx from the remote or a
- * connection that dropped mid-transfer. A lease or permission refusal is not in this set. */
+/** Transient remote/transport failures that say nothing about the ref or payload: a 5xx from the
+ * remote, a dropped socket, or a temporary DNS failure. A lease or permission refusal is not here. */
 export const isTransientGitFailure = (failure: string) =>
-  /\bHTTP\/?[\d.]* 5\d\d\b|returned error: 5\d\d\b|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out|RPC failed|early EOF|Connection reset|Connection timed out|Could not resolve host|unexpected disconnect/i.test(failure)
+  /\bHTTP\/?[\d.]* 5\d\d\b|returned error: 5\d\d\b|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out|RPC failed|early EOF|Connection reset|Connection timed out|Could not resolve host|unexpected disconnect|\b(?:ECONNRESET|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EPIPE|EHOSTUNREACH|ENETUNREACH)\b|socket connection was closed unexpectedly|Unable to connect|fetch failed/i.test(failure)
 
 export const remoteAttempts = 3
 

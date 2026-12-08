@@ -64,7 +64,7 @@ const registered = Refresh.toLayer(({run}) => Effect.gen(function*() {
           console.log(annotation("warning", `Dropped ${patch.id}`, reason))
           return {id: patch.id, dropped: true, reason}
         })
-        : Effect.fail(reason)
+        : Effect.fail(`${patch.id}: ${reason}`)
       const missing = parents.find(isDropped)
       if (missing) return yield* leaveOut(`requires ${missing.id}, which is left out tonight: ${missing.reason}`)
       const dependencies = parents.filter((r): r is Result => !isDropped(r)).map(r => r.candidate)

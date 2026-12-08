@@ -226,14 +226,111 @@ const pushServerError = "git -c core.hooksPath=/dev/null -c commit.gpgsign=false
 
 test("transient git failures are GitHub-side only", async () => {
   const { isTransientGitFailure } = await import("./retry.ts")
-  for (const failure of [pushServerError, "error: RPC failed; HTTP 502 curl 22 The requested URL returned error: 502",
-    "fatal: unable to access 'https://github.com/gkze/opencodex/': The requested URL returned error: 503", "fatal: early EOF"])
+  for (const failure of [
+    pushServerError,
+    "error: RPC failed; HTTP 502 curl 22 The requested URL returned error: 502",
+    "fatal: unable to access 'https://github.com/gkze/opencodex/': The requested URL returned error: 503",
+    "fatal: early EOF",
+    "TypeError: ECONNRESET: The socket connection was closed unexpectedly.",
+    "TypeError: getaddrinfo ENOTFOUND codeberg.org",
+    "Unable to connect. Is the computer able to access the url?",
+  ])
     expect(isTransientGitFailure(failure)).toBe(true)
   for (const failure of ["Dependency staging ref unexpectedly advanced",
     " ! [rejected]        abc -> maintenance/1-1/x (stale info)",
     "remote: Permission to gkze/opencodex.git denied to github-actions[bot].\nfatal: unable to access 'https://github.com/gkze/opencodex/': The requested URL returned error: 403",
     "git push origin 22794b1a5000:refs/heads/x exited 1 in /tmp/500: error: src refspec does not match any"])
     expect(isTransientGitFailure(failure)).toBe(false)
+})
+
+test("command failure preserves stdout diagnostics alongside stderr", async () => {
+  const { formatCommandFailure } = await import("./process.ts")
+  expect(formatCommandFailure(["bun", "run", "typecheck"], 2, "/repo", "src/update/job.ts(5,15): error TS2300: Duplicate identifier", 'error: script "typecheck" exited with code 2'))
+    .toContain("src/update/job.ts(5,15): error TS2300: Duplicate identifier")
+  expect(formatCommandFailure(["git", "push"], 1, "/repo", "", "fatal: denied"))
+    .toBe("git push exited 1 in /repo: fatal: denied")
+  expect(formatCommandFailure(["bun", "test"], 1, "/repo", "FAIL tests/x.test.ts", ""))
+    .toBe("bun test exited 1 in /repo: FAIL tests/x.test.ts")
+})
+
+test("worker wait tolerates startup 404 eventual consistency and transient polling errors", async () => {
+  const { wait, Repository } = await import("./github.ts")
+  const run = (status: string, conclusion: string | null, display_title = "1-1-alpha") => ({
+    id: 42,
+    name: "Fork patch worker",
+    display_title,
+    head_sha: "a".repeat(40),
+    event: "workflow_dispatch",
+    status,
+    conclusion,
+    path: ".github/workflows/fork-patch-worker.yml",
+    head_repository: { full_name: Repository },
+  })
+  let now = 0
+  const responses: Array<() => ReturnType<typeof Effect.succeed<ReturnType<typeof run>>> | ReturnType<typeof Effect.fail<string>>> = [
+    () => Effect.fail("Error: GitHub 404; remaining=999; reset=0; retry-after=null"),
+    () => Effect.fail("Error: GitHub 404; remaining=998; reset=0; retry-after=null"),
+    () => Effect.succeed(run("queued", null, "Fork patch worker")),
+    () => Effect.fail("Error: GitHub 502; remaining=997; reset=0; retry-after=null"),
+    () => Effect.fail("TypeError: ECONNRESET: The socket connection was closed unexpectedly."),
+    () => Effect.succeed(run("in_progress", null)),
+    () => Effect.succeed(run("completed", "success")),
+  ]
+  let idx = 0
+  const result = await Effect.runPromise(wait(42, "1-1-alpha", "a".repeat(40), 600_000, {
+    fetchRun: () => responses[idx++]!(),
+    cancelRun: () => Effect.void,
+    sleep: (ms) => Effect.sync(() => { now += ms }),
+    now: () => now,
+    pollMs: 1000,
+    retryMs: 500,
+  }))
+  expect(result).toBe(42)
+  expect(idx).toBe(responses.length)
+})
+
+test("worker wait fails fast on non-transient errors, post-observation 404, and exhausted startup grace", async () => {
+  const { wait, Repository } = await import("./github.ts")
+  let now = 0
+  const forbidden = await Effect.runPromise(wait(42, "1-1-alpha", "a".repeat(40), 600_000, {
+    fetchRun: () => Effect.fail("Error: GitHub 403; remaining=999; reset=0; retry-after=null"),
+    cancelRun: () => Effect.void,
+    sleep: (ms) => Effect.sync(() => { now += ms }),
+    now: () => now,
+  }).pipe(Effect.flip))
+  expect(forbidden).toContain("GitHub 403")
+  expect(now).toBe(0)
+
+  let calls = 0
+  const disappeared = await Effect.runPromise(wait(42, "1-1-alpha", "a".repeat(40), 600_000, {
+    fetchRun: () => {
+      calls++
+      if (calls === 1) return Effect.succeed({
+        id: 42, name: "Fork patch worker", display_title: "1-1-alpha", head_sha: "a".repeat(40),
+        event: "workflow_dispatch", status: "in_progress", conclusion: null,
+        path: ".github/workflows/fork-patch-worker.yml", head_repository: { full_name: Repository },
+      })
+      return Effect.fail("Error: GitHub 404; remaining=999; reset=0; retry-after=null")
+    },
+    cancelRun: () => Effect.void,
+    sleep: (ms) => Effect.sync(() => { now += ms }),
+    now: () => now,
+    pollMs: 1000,
+  }).pipe(Effect.flip))
+  expect(disappeared).toContain("GitHub 404")
+  expect(calls).toBe(2)
+
+  now = 0
+  const neverAppeared = await Effect.runPromise(wait(42, "1-1-alpha", "a".repeat(40), 600_000, {
+    fetchRun: () => Effect.fail("Error: GitHub 404; remaining=999; reset=0; retry-after=null"),
+    cancelRun: () => Effect.void,
+    sleep: (ms) => Effect.sync(() => { now += ms }),
+    now: () => now,
+    startupGraceMs: 1500,
+    retryMs: 500,
+  }).pipe(Effect.flip))
+  expect(neverAppeared).toContain("GitHub 404")
+  expect(now).toBe(1500)
 })
 
 test("a transient push failure is retried and a push GitHub applied anyway is not repeated", async () => {
