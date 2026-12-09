@@ -1,4 +1,14 @@
 import { Effect } from "effect"
+
+export const formatCommandFailure = (argv: readonly string[], status: number, cwd: string, stdout: string, stderr: string) => {
+  const errTail = stderr.slice(-4000)
+  const outTail = stdout.trim().slice(-4000)
+  const details = errTail.trim() && outTail
+    ? `${errTail}\nstdout:\n${outTail}`
+    : errTail || outTail
+  return `${argv.join(" ")} exited ${status} in ${cwd}: ${details}`
+}
+
 export const command = (argv: readonly string[], cwd: string, env: Record<string, string | undefined> = process.env, options: {trimOutput?: boolean} = {}) => Effect.tryPromise({
   try: async signal => {
     const child = Bun.spawn([...argv], { cwd, env, stdout: "pipe", stderr: "pipe" })
@@ -6,7 +16,7 @@ export const command = (argv: readonly string[], cwd: string, env: Record<string
     signal.addEventListener("abort", abort, { once: true })
     try {
       const [stdout, stderr, status] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
-      if (status !== 0) throw new Error(`${argv.join(" ")} exited ${status} in ${cwd}: ${stderr.slice(-4000)}`)
+      if (status !== 0) throw new Error(formatCommandFailure(argv, status, cwd, stdout, stderr))
       return options.trimOutput === false ? stdout : stdout.trim()
     } finally { signal.removeEventListener("abort", abort) }
   }, catch: error => String(error),

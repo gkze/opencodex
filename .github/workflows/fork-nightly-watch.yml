@@ -48,6 +48,9 @@ jobs:
       (github.event.workflow_run.name == 'Publish fork nightly' || github.event.workflow_run.conclusion != 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      stalled: ${{ steps.report.outputs.stalled }}
+      stall_summary: ${{ steps.report.outputs.stall_summary }}
     permissions:
       actions: read
       checks: read
@@ -61,7 +64,22 @@ jobs:
           persist-credentials: false
       - run: node --test scripts/fork/attention.test.js
       - name: Update the attention issue
+        id: report
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: node scripts/fork/attention.mjs
+  stall-gate:
+    needs: attention
+    # recover is skipped on Fork stack refresh events; always() prevents GitHub Actions' implicit
+    # success() from propagating that skipped ancestor and silently skipping the gate.
+    if: always() && needs.attention.result == 'success' && needs.attention.outputs.stalled == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail visibly when consecutive nightly runs are stalled
+        env:
+          STALL_SUMMARY: ${{ needs.attention.outputs.stall_summary }}
+        run: |
+          echo "::error title=Fork nightly stalled::${STALL_SUMMARY}"
+          exit 1

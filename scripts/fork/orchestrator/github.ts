@@ -3,9 +3,12 @@ import { join } from "node:path"
 import { Effect, Schema } from "effect"
 import { limits } from "./limits.ts"
 import { decode } from "./model.ts"
+import { isTransientGitFailure } from "./retry.ts"
 export const Repository = "gkze/opencodex"
 export const Run = Schema.Struct({ id: Schema.Number, name: Schema.String, display_title: Schema.String, head_sha: Schema.String, event: Schema.String, status: Schema.String, conclusion: Schema.NullOr(Schema.String), path: Schema.String, head_repository: Schema.Struct({ full_name: Schema.String }) })
 export const Runs = Schema.Struct({ workflow_runs: Schema.Array(Run) })
+export const isNotFoundApiFailure = (failure: string) => /\bGitHub 404\b/.test(failure)
+export const isTransientApiFailure = (failure: string) => /\bGitHub 5\d\d\b/.test(failure) || isTransientGitFailure(failure)
 let remaining = Number.POSITIVE_INFINITY
 let resetAt = 0
 export const request = (path: string, body?: unknown) => Effect.tryPromise({
@@ -44,20 +47,64 @@ export const dispatch = (attempt: string, control: string, payload: string, runn
   appendFileSync(join(process.env.RUN_STATE!, "children.jsonl"), JSON.stringify({id, attempt, control}) + "\n")
   return id
 })
-export const wait = (runId: number, attempt: string, control: string, deadline: number) => Effect.gen(function*() {
-  const identityDeadline = Date.now() + 60_000
-  while (Date.now() < deadline) {
-    const run = decode(Run, yield* request(`actions/runs/${runId}`))
+export interface WaitOptions {
+  readonly fetchRun?: (runId: number) => Effect.Effect<typeof Run.Type, string>
+  readonly cancelRun?: (runId: number) => Effect.Effect<unknown, string>
+  readonly sleep?: (ms: number) => Effect.Effect<void>
+  readonly now?: () => number
+  readonly startupGraceMs?: number
+  readonly identityGraceMs?: number
+  readonly pollMs?: number
+  readonly retryMs?: number
+  readonly maxTransientErrors?: number
+}
+
+const defaultFetchRun = (runId: number) =>
+  request(`actions/runs/${runId}`).pipe(Effect.flatMap(raw => Effect.try({ try: () => decode(Run, raw), catch: String })))
+
+export const wait = (runId: number, attempt: string, control: string, deadline: number, options: WaitOptions = {}) => Effect.gen(function*() {
+  const now = options.now ?? Date.now
+  const sleep = options.sleep ?? ((ms: number) => Effect.sleep(ms))
+  const fetchRun = options.fetchRun ?? defaultFetchRun
+  const cancelRun = options.cancelRun ?? ((id: number) => request(`actions/runs/${id}/cancel`, {}))
+  const startupDeadline = Math.min(deadline, now() + (options.startupGraceMs ?? 120_000))
+  const identityDeadline = Math.min(deadline, now() + (options.identityGraceMs ?? 120_000))
+  const pollMs = options.pollMs ?? limits.policy.pollSeconds * 1000
+  const retryMs = options.retryMs ?? 5_000
+  const maxTransientErrors = options.maxTransientErrors ?? 5
+  let seen = false
+  let transientErrors = 0
+  while (now() < deadline) {
+    const fetched = yield* fetchRun(runId).pipe(Effect.result)
+    if (fetched._tag === "Failure") {
+      // Newly dispatched runs can return 404 briefly before GitHub's run endpoint materializes them.
+      if (!seen && isNotFoundApiFailure(fetched.failure) && now() < startupDeadline) {
+        yield* sleep(retryMs)
+        continue
+      }
+      if (isTransientApiFailure(fetched.failure) && transientErrors < maxTransientErrors) {
+        transientErrors++
+        yield* sleep(retryMs)
+        continue
+      }
+      return yield* Effect.fail(fetched.failure)
+    }
+    seen = true
+    transientErrors = 0
+    const run = fetched.success
     if (run.head_sha !== control || run.display_title !== attempt || run.head_repository.full_name !== Repository || run.path !== ".github/workflows/fork-patch-worker.yml" || run.event !== "workflow_dispatch") {
-      if (Date.now() < identityDeadline && run.status !== "completed") {yield* Effect.sleep("5 seconds"); continue}
+      if (now() < identityDeadline && run.status !== "completed") {
+        yield* sleep(retryMs)
+        continue
+      }
       return yield* Effect.fail(`Worker identity mismatch: ${JSON.stringify({id:run.id,head:run.head_sha,title:run.display_title,repo:run.head_repository.full_name,path:run.path,event:run.event})}`)
     }
     if (run.status === "completed") {
       if (run.conclusion !== "success") return yield* Effect.fail(`Worker ${runId} ${run.conclusion}`)
       return runId
     }
-    yield* Effect.sleep(limits.policy.pollSeconds * 1000)
+    yield* sleep(pollMs)
   }
-  yield* request(`actions/runs/${runId}/cancel`, {})
+  yield* cancelRun(runId)
   return yield* Effect.fail("Worker deadline exceeded")
 })

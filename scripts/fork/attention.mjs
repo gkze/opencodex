@@ -6,6 +6,7 @@
 // a registered patch out entirely (a dropped patch). It closes when none of those is true.
 // Everything is read again from GitHub and git each time, so a missed event costs nothing.
 import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const title = 'Fork nightly needs attention';
@@ -17,17 +18,79 @@ export const notesFor = annotations => {
   return specific.length ? specific : annotations;
 };
 
+/** Normalize volatile run identifiers out of failure annotations so identical nightly repeats keep
+ * the same signature while any change in failing patch, file, or error class alerts immediately. */
+export const normalizeNote = note =>
+  String(note)
+    .replace(/\bWorker \d+\b/g, 'Worker <run>')
+    .replace(/actions\/runs\/\d+/g, 'actions/runs/<run>')
+    .replace(/\b\d{8,}-\d+\b/g, '<run>')
+    .trim();
+
+export const failureSignature = failure => failure && {
+  workflow: failure.workflow,
+  jobs: failure.jobs.map(job => ({ name: job.name, notes: job.notes.map(normalizeNote) })),
+};
+
+const leadingFailures = runs => {
+  const completed = [...runs]
+    .filter(run => run.status === 'completed' && run.conclusion !== 'skipped')
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  let count = 0;
+  for (const run of completed) {
+    if (run.conclusion === 'success') break;
+    count++;
+  }
+  return count;
+};
+
+/** Summarize consecutive nightly failures across refresh and publication runs. */
+export function stallSummary(refreshRuns, publishRuns, nowMs = Date.now()) {
+  const refreshFailures = leadingFailures(refreshRuns);
+  const publishFailures = leadingFailures(publishRuns);
+  const consecutiveFailures = Math.max(refreshFailures, publishFailures);
+  const stage = refreshFailures >= publishFailures && refreshFailures > 0
+    ? 'refresh'
+    : publishFailures > 0 ? 'publish' : null;
+  const lastGreen = [...publishRuns]
+    .filter(run => run.status === 'completed' && run.conclusion === 'success')
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ?? null;
+  const daysSinceGreen = lastGreen ? Math.max(0, Math.floor((nowMs - Date.parse(lastGreen.created_at)) / 86_400_000)) : null;
+  const escalationBucket = consecutiveFailures < 3 ? 0 : consecutiveFailures < 7 ? 1 : Math.floor(consecutiveFailures / 7) + 1;
+  return {
+    consecutiveFailures,
+    stage,
+    stalled: consecutiveFailures >= 2,
+    escalationBucket,
+    lastGreenPublish: lastGreen ? { url: lastGreen.html_url, createdAt: lastGreen.created_at } : null,
+    daysSinceGreen,
+  };
+}
+
 /** The body for the current problems, or null when there are none.
  * failure: null | {workflow, url, jobs: [{name, notes: string[]}]}
  * held: [{id, branch, head, shipped, review: null | sha, reason: null | string}]
- * dropped: [{id, branch, head, reason: null | string}] */
-export function compose({ owner, repository, refresh, failure, held, dropped = [] }) {
+ * dropped: [{id, branch, head, reason: null | string}]
+ * stall: null | ReturnType<typeof stallSummary> */
+export function compose({ owner, repository, refresh, failure, held, dropped = [], stall = null }) {
   if (!failure && !held.length && !dropped.length) return null;
-  const state = JSON.stringify({ failure: failure && failure.jobs.map(job => job.name), held: held.map(patch => [patch.id, patch.head, patch.review]), ...(dropped.length ? { dropped: dropped.map(patch => [patch.id, patch.head]) } : {}) });
+  const state = JSON.stringify({
+    failure: failureSignature(failure),
+    held: held.map(patch => [patch.id, patch.head, patch.review]),
+    ...(dropped.length ? { dropped: dropped.map(patch => [patch.id, patch.head]) } : {}),
+    ...(stall?.escalationBucket ? { stallTier: stall.escalationBucket } : {}),
+  });
   const lines = [
     `@${owner}, the fork nightly needs a person. The nightly keeps this issue up to date and closes it when the nightly is healthy again.`,
     '',
   ];
+  if (stall?.stalled) {
+    const noun = stall.stage === 'publish' ? 'publications' : 'refreshes';
+    const green = stall.lastGreenPublish
+      ? `Last green publish: [Publish fork nightly](${stall.lastGreenPublish.url}) (${stall.lastGreenPublish.createdAt.slice(0, 10)}${stall.daysSinceGreen !== null ? `, ${stall.daysSinceGreen} day${stall.daysSinceGreen === 1 ? '' : 's'} ago` : ''}).`
+      : 'No green publish found in recent workflow history.';
+    lines.push('## Stall status', '', `**Stalled for ${stall.consecutiveFailures} consecutive failed ${noun}.** ${green}`, '');
+  }
   if (failure) {
     lines.push('## Failed run', '', `[${failure.workflow}](${failure.url}) failed, and re-running it cannot fix it:`, '');
     for (const job of failure.jobs) {
@@ -78,8 +141,10 @@ async function main() {
 
   const run = await api(`actions/runs/${RUN_ID}`);
   // A newer refresh or publish will report the state it leaves, so this one does not.
+  const workflowRuns = new Map();
   for (const workflow of ['fork-stack-refresh.yml', 'fork-nightly-publish.yml']) {
-    const runs = (await api(`actions/workflows/${workflow}/runs?branch=gkze/patches&per_page=20`)).workflow_runs;
+    const runs = (await api(`actions/workflows/${workflow}/runs?branch=gkze/patches&per_page=30`)).workflow_runs;
+    workflowRuns.set(workflow, runs);
     const newer = runs.find(other => other.status !== 'completed' && other.id !== run.id && other.created_at >= run.created_at);
     if (newer) return console.log(`Leaving the issue to ${newer.html_url}`);
   }
@@ -118,12 +183,22 @@ async function main() {
     held.push({ id: patch.id, branch: patch.branch, head, shipped, review: remote.get(`refs/heads/review/${patch.id}`) ?? null, reason: reasons.get(patch.id) ?? null });
   }
 
-  const body = compose({ owner: GITHUB_REPOSITORY_OWNER, repository: GITHUB_REPOSITORY, refresh: refresh?.html_url ?? run.html_url, failure, held, dropped });
+  const stall = stallSummary(workflowRuns.get('fork-stack-refresh.yml') ?? [], workflowRuns.get('fork-nightly-publish.yml') ?? []);
+  const body = compose({ owner: GITHUB_REPOSITORY_OWNER, repository: GITHUB_REPOSITORY, refresh: refresh?.html_url ?? run.html_url, failure, held, dropped, stall });
+  const writeOutputs = (issueNumber = null) => {
+    if (!process.env.GITHUB_OUTPUT) return;
+    const stalled = Boolean(body && stall.stalled);
+    const noun = stall.stage === 'publish' ? 'publications' : 'refreshes';
+    const link = issueNumber ? `https://github.com/${GITHUB_REPOSITORY}/issues/${issueNumber}` : `https://github.com/${GITHUB_REPOSITORY}/issues`;
+    const summary = stalled ? `${stall.consecutiveFailures} consecutive failed ${noun}; see ${link}` : '';
+    appendFileSync(process.env.GITHUB_OUTPUT, `stalled=${stalled}\nstall_summary=${summary.replace(/[\r\n]+/g, ' ')}\n`);
+  };
   // Newest first. Upstream's issue-quality workflow can close a bot-authored issue as "not
   // planned" when someone comments. That issue is reopened rather than replaced.
   const ours = (await api('issues?state=all&sort=created&direction=desc&per_page=100')).filter(issue => !issue.pull_request && issue.title === title && issue.user.login === 'github-actions[bot]');
   let open = ours.find(issue => issue.state === 'open');
   if (!body) {
+    writeOutputs();
     if (!open) return console.log('The nightly is healthy.');
     await api(`issues/${open.number}/comments`, { method: 'POST', body: JSON.stringify({ body: `The nightly is healthy again as of [${run.name}](${run.html_url}).` }) });
     await api(`issues/${open.number}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed', state_reason: 'completed' }) });
@@ -135,12 +210,20 @@ async function main() {
   }
   if (!open) {
     const created = await api('issues', { method: 'POST', body: JSON.stringify({ title, body }) });
+    writeOutputs(created.number);
     return console.log(`Opened #${created.number}.`);
   }
+  writeOutputs(open.number);
   if (open.body === body) return console.log(`#${open.number} is current.`);
   await api(`issues/${open.number}`, { method: 'PATCH', body: JSON.stringify({ body }) });
-  // Body edits do not notify anyone, so a change in what needs attention gets a comment too.
-  if (stateOf(open.body) !== stateOf(body)) await api(`issues/${open.number}/comments`, { method: 'POST', body: JSON.stringify({ body: `What needs attention changed after [${run.name}](${run.html_url}). The description is current.` }) });
+  // Body edits do not notify anyone, so a change in failure cause or stall milestone gets a comment.
+  if (stateOf(open.body) !== stateOf(body)) {
+    const noun = stall.stage === 'publish' ? 'publications' : 'refreshes';
+    const comment = stall.stalled
+      ? `@${GITHUB_REPOSITORY_OWNER} Fork nightly remains stalled (${stall.consecutiveFailures} consecutive failed ${noun}) after [${run.name}](${run.html_url}). The description is current.`
+      : `@${GITHUB_REPOSITORY_OWNER} What needs attention changed after [${run.name}](${run.html_url}). The description is current.`;
+    await api(`issues/${open.number}/comments`, { method: 'POST', body: JSON.stringify({ body: comment }) });
+  }
   console.log(`Updated #${open.number}.`);
 }
 
