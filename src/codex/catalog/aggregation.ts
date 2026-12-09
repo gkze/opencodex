@@ -132,22 +132,38 @@ function comboSpeedCapabilities(
   combo: NormalizedComboConfig,
   members: readonly CatalogModel[],
   decisionOwnsEffort: boolean,
-): Pick<CatalogModel, "supportsServiceTier" | "supportsUltraFastTier"> {
+): Pick<CatalogModel, "supportsServiceTier" | "supportsUltraFastTier" | "supportsUltraFast"> {
   if (decisionOwnsEffort) return { supportsServiceTier: false };
   if (comboHasSpeedPolicy(combo.targets)) {
     const supportsServiceTier = combo.targets.some((target, index) =>
       target.speedTiers?.includes("fast") && members[index]?.supportsServiceTier === true);
     const supportsUltraFastTier = combo.targets.some((target, index) =>
       target.speedTiers?.includes("ultrafast") && members[index]?.supportsUltraFastTier === true);
-    return { supportsServiceTier, ...(supportsUltraFastTier ? { supportsUltraFastTier: true } : {}) };
+    // The declared Ultra Fast capability follows the same per-target speed policy.
+    const supportsUltraFast = combo.targets.some((target, index) =>
+      target.speedTiers?.includes("ultrafast") && members[index]?.supportsUltraFast === true);
+    return {
+      supportsServiceTier,
+      ...(supportsUltraFastTier ? { supportsUltraFastTier: true } : {}),
+      ...(supportsUltraFast ? { supportsUltraFast: true } : {}),
+    };
   }
+  // Without a speed policy a combo can offer Ultra Fast only when every member can carry it; one
+  // member without the tier makes the choice a no-op for the whole combo.
+  const ultraFast = members.every(member => member.supportsUltraFast === true)
+    ? { supportsUltraFast: true }
+    : members.some(member => member.supportsUltraFast === false) ? { supportsUltraFast: false } : {};
   if (members.every(member => member.supportsServiceTier === true)) {
     return {
       supportsServiceTier: true,
       ...(members.every(member => member.supportsUltraFastTier === true) ? { supportsUltraFastTier: true } : {}),
+      ...ultraFast,
     };
   }
-  return members.some(member => member.supportsServiceTier === false) ? { supportsServiceTier: false } : {};
+  return {
+    ...(members.some(member => member.supportsServiceTier === false) ? { supportsServiceTier: false } : {}),
+    ...ultraFast,
+  };
 }
 
 export function deriveComboCatalogModel(
