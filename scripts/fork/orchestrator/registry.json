@@ -2,9 +2,21 @@
   "version": 1,
   "patches": [
     {
+      "id": "manifest-size-allowance",
+      "branch": "codex/patch/manifest-size-allowance",
+      "requires": [],
+      "sensitive": false,
+      "tests": [
+        "tests/ci-workflows/file-size-ratchet.test.ts"
+      ],
+      "runner": "ubuntu-24.04"
+    },
+    {
       "id": "source-archive-builds",
       "branch": "codex/patch/source-archive-builds",
-      "requires": [],
+      "requires": [
+        "manifest-size-allowance"
+      ],
       "sensitive": false,
       "tests": [
         "tests/ci-workflows/compatibility-version.test.ts"
@@ -38,7 +50,9 @@
     {
       "id": "fx-client-export",
       "branch": "codex/patch/fx-client-export",
-      "requires": [],
+      "requires": [
+        "manifest-size-allowance"
+      ],
       "sensitive": false,
       "droppable": true,
       "tests": [
@@ -137,7 +151,9 @@
     {
       "id": "fork-release-channel",
       "branch": "codex/patch/fork-release-channel",
-      "requires": [],
+      "requires": [
+        "manifest-size-allowance"
+      ],
       "sensitive": true,
       "tests": [
         "tests/ci-workflows/fork-nightly.test.ts",
