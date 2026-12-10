@@ -1,6 +1,7 @@
 import { canonicalFastTierMarker, type ResolvedFastPolicy } from "../providers/fastwire";
 import type { OcxComboSpeedTier, OcxComboTarget, OcxConfig } from "../types";
 import { getCombo } from "./types";
+import type { FastModeDemand } from "../types/fast-mode";
 
 const STANDARD_ONLY: readonly OcxComboSpeedTier[] = Object.freeze([]);
 
@@ -32,7 +33,7 @@ export function routeComboSpeedTiers(
 /** A scoped target needs both permission and a wire that can honor an accelerated tier. */
 export function comboBlocksSpeedTier(
   allowed: readonly OcxComboSpeedTier[] | undefined,
-  fastMode: boolean | undefined,
+  fastMode: FastModeDemand | undefined,
   callerTier: string | undefined,
   policy?: ResolvedFastPolicy,
   nativeUltraFast?: boolean,
@@ -45,7 +46,8 @@ export function comboBlocksSpeedTier(
     if (callerTier === ultrafast) requested = "ultrafast";
     else if (callerTier === priority) requested = "priority";
   }
-  const effective = fastMode === true ? "priority" : requested;
+  // A configured demand names its tier; `"ultrafast"` asks for that tier, never for Fast.
+  const effective = fastMode === true ? "priority" : fastMode === "ultrafast" ? "ultrafast" : requested;
   if (!effective) return false;
   if (fastMode === false || !allowed.includes(effective === "priority" ? "fast" : effective)) return true;
   if (!policy) return false;
