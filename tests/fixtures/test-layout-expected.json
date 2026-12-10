@@ -39,6 +39,7 @@
   "advisor-scope-transport.test.ts": "advisor",
   "advisor-settings.test.ts": "advisor",
   "advisor-state.test.ts": "advisor",
+  "git-install-prepare.test.ts": "ci-workflows",
   "advisor-web-search.test.ts": "advisor",
   "agent-driven.test.ts": "cli",
   "agent-subagent-force.test.ts": "cli",
