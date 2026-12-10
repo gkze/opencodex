@@ -231,5 +231,14 @@
       "scripts/lib/",
       "tests/fixtures/homes/"
     ]
+  },
+  {
+    "path": "ops/source-archives.md",
+    "tier": 6,
+    "title": "Source Archive Identity",
+    "scope": "Compatibility manifest hashing for source archives.",
+    "documents": [
+      "scripts/generate-compatibility-version.ts"
+    ]
   }
 ]
