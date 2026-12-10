@@ -35,6 +35,7 @@
     "src/responses/state.ts": 1371,
     "src/server/index.ts": 893,
     "src/server/responses/core.ts": 210,
+    "structure/manifest.json": 2400,
     "tests/ci-workflows/ci-workflows.test.ts": 5628,
     "tests/cli/cli-account.test.ts": 2313,
     "tests/codex-integration/codex-auth-api.test.ts": 6549,
