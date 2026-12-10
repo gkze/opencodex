@@ -291,6 +291,7 @@
     "src/usage/log.ts": 664,
     "src/web-search/parse.ts": 593,
     "src/web-search/passthrough-bridge.ts": 865,
+    "structure/manifest.json": 2400,
     "tests/adapters/adapter-usage.test.ts": 976,
     "tests/adapters/agy-acp-adapter.test.ts": 1858,
     "tests/adapters/agy-acp-protocol.test.ts": 1059,
