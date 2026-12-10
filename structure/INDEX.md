@@ -232,6 +232,7 @@ Background service, docs, release, and design discipline.
 | [`ops/cross-platform-ci.md`](ops/cross-platform-ci.md) | Test lanes, platform coverage, aggregate gating, and release CI proof. |
 | [`ops/test-sandbox-cleanup.md`](ops/test-sandbox-cleanup.md) | Test-runner home, case-scoped lifecycle teardown, and Bun test lock generation ownership. |
 | [`ops/release-home-fixtures.md`](ops/release-home-fixtures.md) | Homes written by published releases for update tests: capture safety, manifest, and content rules. |
+| [`ops/source-archives.md`](ops/source-archives.md) | Compatibility manifest hashing for source archives. |
 
 ## Which doc describes which source
 
@@ -263,7 +264,7 @@ A source area can be described by more than one doc, because these docs are orga
 | `native/ocx-child/` | [`remote-link.md`](remote-link.md) |
 | `native/ocx-core-wasm/` | [`ocx-wasm-bridge.md`](ocx-wasm-bridge.md) |
 | `native/ocx-e2e/vectors/` | [`ocx-wasm-bridge.md`](ocx-wasm-bridge.md) |
-| `scripts/` | [`overview.md`](overview.md)<br>[`cli-management.md`](cli-management.md)<br>[`clients/client-support-matrix.md`](clients/client-support-matrix.md)<br>[`ops/desktop-update-channels.md`](ops/desktop-update-channels.md)<br>[`ops/docs-and-release.md`](ops/docs-and-release.md)<br>[`ops/release-promotion.md`](ops/release-promotion.md)<br>[`ops/windows-code-signing.md`](ops/windows-code-signing.md)<br>[`ops/test-sandbox-cleanup.md`](ops/test-sandbox-cleanup.md)<br>[`ops/release-home-fixtures.md`](ops/release-home-fixtures.md) |
+| `scripts/` | [`overview.md`](overview.md)<br>[`cli-management.md`](cli-management.md)<br>[`clients/client-support-matrix.md`](clients/client-support-matrix.md)<br>[`ops/desktop-update-channels.md`](ops/desktop-update-channels.md)<br>[`ops/docs-and-release.md`](ops/docs-and-release.md)<br>[`ops/release-promotion.md`](ops/release-promotion.md)<br>[`ops/windows-code-signing.md`](ops/windows-code-signing.md)<br>[`ops/test-sandbox-cleanup.md`](ops/test-sandbox-cleanup.md)<br>[`ops/release-home-fixtures.md`](ops/release-home-fixtures.md)<br>[`ops/source-archives.md`](ops/source-archives.md) |
 | `scripts/lib/` | [`ops/release-home-fixtures.md`](ops/release-home-fixtures.md) |
 | `services/telemetry-collector/` | [`telemetry.md`](telemetry.md) |
 | `skills/ocx/` | [`cli-management.md`](cli-management.md) |
