@@ -87,13 +87,19 @@ jobs:
             .github/workflows/fork-build-assets.yml
           path: _control
           persist-credentials: false
+      - name: Overlay control release scripts into workspace
+        run: |
+          mkdir -p scripts .github/workflows
+          cp -R _control/scripts/fork scripts/fork
+          cp _control/.github/workflows/fork-build-assets.yml .github/workflows/fork-build-assets.yml
+          rm -rf _control
       - name: Validate immutable source and artifact contract
-        run: node _control/scripts/fork/build-assets.mjs validate "$FORK_KIND" "$FORK_TARGET" "$FORK_VERSION" "$FORK_SOURCE"
+        run: node scripts/fork/build-assets.mjs validate "$FORK_KIND" "$FORK_TARGET" "$FORK_VERSION" "$FORK_SOURCE"
       - uses: ./.github/actions/setup-project-bun
       - name: Install pinned dependencies before build-local stamping
         run: bun install --frozen-lockfile --os="$DEPENDENCY_OS" --cpu="$DEPENDENCY_CPU"
       - name: Check fork asset contract
-        run: node --test _control/scripts/fork/build-assets.test.js
+        run: node --test scripts/fork/build-assets.test.js
       - name: Setup Rust for desktop
         if: matrix.kind == 'desktop'
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
@@ -113,7 +119,7 @@ jobs:
         working-directory: desktop
         run: bun install --frozen-lockfile
       - name: Build and smoke exact manual-install assets
-        run: bun _control/scripts/fork/build-assets.mjs build "$FORK_KIND" "$FORK_TARGET" "$FORK_VERSION" "$FORK_SOURCE"
+        run: bun scripts/fork/build-assets.mjs build "$FORK_KIND" "$FORK_TARGET" "$FORK_VERSION" "$FORK_SOURCE"
       - name: Upload complete verified matrix artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
