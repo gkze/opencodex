@@ -1,0 +1,324 @@
+{
+  "version": 1,
+  "upstream": {
+    "url": "https://github.com/lidge-jun/opencodex.git",
+    "branch": "dev"
+  },
+  "fork": {
+    "remote": "origin",
+    "branch": "carry/published"
+  },
+  "regenerate": [
+    {
+      "paths": [
+        "bun.lock"
+      ],
+      "command": [
+        "bun",
+        "install"
+      ]
+    }
+  ],
+  "patches": [
+    {
+      "id": "manifest-size-allowance",
+      "branch": "carry/patches/manifest-size-allowance",
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
+        ]
+      ]
+    },
+    {
+      "id": "source-archive-builds",
+      "branch": "carry/patches/source-archive-builds",
+      "requires": [
+        "manifest-size-allowance"
+      ],
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/compatibility-version.test.ts"
+        ]
+      ]
+    },
+    {
+      "id": "git-install-preparation",
+      "branch": "carry/patches/git-install-preparation",
+      "requires": [
+        "source-archive-builds"
+      ],
+      "sensitive": true,
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/git-install-prepare.test.ts"
+        ]
+      ]
+    },
+    {
+      "id": "suspended-account-failover",
+      "branch": "carry/patches/suspended-account-failover",
+      "droppable": true,
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/routing/router-combo-failover-classification.test.ts",
+          "tests/lib/failure-attribution.test.ts"
+        ]
+      ]
+    },
+    {
+      "id": "fx-client-export",
+      "branch": "carry/patches/fx-client-export",
+      "requires": [
+        "manifest-size-allowance"
+      ],
+      "droppable": true,
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "gui/tests/client-config-panel.test.tsx",
+          "gui/tests/fr-localization.test.ts",
+          "gui/tests/integrations-api.test.ts",
+          "gui/tests/locale-parity.test.ts",
+          "tests/ci-workflows/client-support-matrix.test.ts",
+          "tests/ci-workflows/client-support-runtime.test.ts",
+          "tests/clients/fx-client.test.ts",
+          "tests/clients/integrations-state.test.ts",
+          "tests/config/client-config-export-new-clients.test.ts",
+          "tests/config/client-config-export.test.ts",
+          "tests/gui/integrations-invariants.test.ts"
+        ]
+      ]
+    },
+    {
+      "id": "provider-alias-labels",
+      "branch": "carry/patches/provider-alias-labels",
+      "droppable": true,
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/providers/provider-model-aliases.test.ts"
+        ]
+      ]
+    },
+    {
+      "id": "cerebras-qwen-template",
+      "branch": "carry/patches/cerebras-qwen-template",
+      "droppable": true,
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/adapters/openai/openai-chat-qwen38-leading-system.test.ts"
+        ]
+      ]
+    },
+    {
+      "id": "launchd-command-consistency",
+      "branch": "carry/patches/launchd-command-consistency",
+      "droppable": true,
+      "sensitive": true,
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/service/launchd-repair.test.ts",
+          "tests/service/service.test.ts"
+        ]
+      ]
+    },
+    {
+      "id": "provider-tier-contracts",
+      "branch": "carry/patches/provider-tier-contracts",
+      "droppable": true,
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/claude-integration/claude-management-api.test.ts",
+          "tests/clients/link-ultrafast-settings.test.ts",
+          "tests/codex-integration/catalog-ultrafast-cache.test.ts",
+          "tests/codex-integration/codex-catalog.test.ts",
+          "tests/codex-integration/configured-ultrafast-picker.test.ts",
+          "tests/codex-integration/ultrafast-tier-honesty.test.ts",
+          "tests/config/config-load-degrade.test.ts",
+          "tests/routing/fastwire-policy.test.ts",
+          "tests/routing/fastwire-ultrafast-regressions.test.ts",
+          "tests/routing/fastwire-ultrafast-tier.test.ts",
+          "gui/tests/claude-code-fast-mode.test.tsx"
+        ]
+      ]
+    },
+    {
+      "id": "desktop-native-appearance",
+      "branch": "carry/patches/desktop-native-appearance",
+      "droppable": true,
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "gui/tests/app-titlebar.test.tsx"
+        ]
+      ]
+    },
+    {
+      "id": "dashboard-native-rendering",
+      "branch": "carry/patches/dashboard-native-rendering",
+      "droppable": true,
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "gui/tests/native-scrollbars.test.ts"
+        ]
+      ]
+    },
+    {
+      "id": "fork-release-channel",
+      "branch": "carry/patches/fork-release-channel",
+      "requires": [
+        "manifest-size-allowance"
+      ],
+      "sensitive": true,
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/fork-nightly.test.ts",
+          "tests/update/fork-updates.test.ts",
+          "tests/ci-workflows/ci-scope-gaps.test.ts"
+        ]
+      ]
+    },
+    {
+      "id": "deepseek-browser-auth",
+      "branch": "carry/patches/deepseek-browser-auth",
+      "droppable": true,
+      "sensitive": true,
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/adapters/dsh-account-adapter.test.ts",
+          "tests/oauth/dsh-browser.test.ts",
+          "tests/oauth/dsh-login.test.ts"
+        ]
+      ]
+    },
+    {
+      "id": "lifecycle-test-isolation",
+      "branch": "carry/patches/lifecycle-test-isolation",
+      "verify": [
+        [
+          "bun",
+          "install",
+          "--frozen-lockfile"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/claude-integration/claude-desktop-first-party.test.ts",
+          "tests/clients/client-lifecycle-lock.test.ts",
+          "tests/claude-integration/claude-desktop-remote-hub.test.ts",
+          "tests/ci-workflows/test-runner.test.ts"
+        ]
+      ]
+    }
+  ],
+  "verify": [
+    [
+      "bun",
+      "install",
+      "--frozen-lockfile"
+    ],
+    [
+      "bun",
+      "run",
+      "typecheck"
+    ],
+    [
+      "bun",
+      "run",
+      "structure:check"
+    ],
+    [
+      "bun",
+      "test",
+      "tests/ci-workflows/file-size-ratchet.test.ts"
+    ]
+  ]
+}
