@@ -1367,5 +1367,6 @@
   "agy-delegation-config.test.ts": "config",
   "link-ultrafast-settings.test.ts": "clients",
   "catalog-ultrafast-cache.test.ts": "codex-integration",
-  "fastwire-ultrafast-regressions.test.ts": "routing"
+  "fastwire-ultrafast-regressions.test.ts": "routing",
+  "dsh-browser.test.ts": "oauth"
 }
