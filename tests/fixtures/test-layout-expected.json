@@ -1929,5 +1929,8 @@
   "antigravity-claude-tool-ids.test.ts": "adapters/google",
   "concurrent-limit-classification.test.ts": "routing",
   "concurrent-limit-dispatch.test.ts": "server",
-  "fx-client.test.ts": "clients"
+  "fx-client.test.ts": "clients",
+  "link-ultrafast-settings.test.ts": "clients",
+  "catalog-ultrafast-cache.test.ts": "codex-integration",
+  "fastwire-ultrafast-regressions.test.ts": "routing"
 }
