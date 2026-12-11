@@ -428,3 +428,14 @@ committing it.
   chevron in a single black ink on a transparent ground. The Logs and Usage client marks list it as
   monochrome, so dark themes invert it like the other single-ink client marks. Used for the `goat`
   client.
+
+## Export-client mark: fx (2026-09-30)
+
+- `fx.svg` — fetched 2026-09-30 from `https://fx.sh/icon.svg`, fx's own square app
+  icon, committed unmodified (1427 bytes). fx is `vercel-labs/fx`, and the site's
+  brand page (`https://fx.sh/llms.txt`, "Project and policies") publishes this icon
+  and the wordmark as the project's own assets. Painted as an image and never
+  masked: the artwork is an app icon — a `fill="black"` rounded plate carrying a
+  `fill="white"` glyph — so masking would discard the plate and leave the glyph
+  repainted in the theme's text color, and the two inks are exactly what keeps it
+  legible on both surfaces.

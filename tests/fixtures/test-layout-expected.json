@@ -1938,5 +1938,6 @@
   "concurrent-limit-classification.test.ts": "routing",
   "concurrent-limit-dispatch.test.ts": "server",
   "cursor-acp-protocol.test.ts": "adapters",
-  "cursor-acp-adapter.test.ts": "adapters"
+  "cursor-acp-adapter.test.ts": "adapters",
+  "fx-client.test.ts": "clients"
 }
