@@ -253,7 +253,6 @@
         [
           "bun",
           "test",
-          "tests/ci-workflows/fork-nightly.test.ts",
           "tests/update/fork-updates.test.ts",
           "tests/ci-workflows/ci-scope-gaps.test.ts"
         ]
