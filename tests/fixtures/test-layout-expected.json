@@ -4,7 +4,7 @@
   "codex-ws-incremental.test.ts": "responses",
   "upstream-history-slim.test.ts": "responses",
   "codex-ws-live-bind.test.ts": "config",
-  "responses-spill-compression.test.ts": "responses",
+  "responses-spill-compression.test.ts": "responses", "fork-updates.test.ts": "update",
   "responses-estimated-usage.test.ts": "responses",
   "responses-combo-estimated-usage-spend.test.ts": "responses",
   "machine-weighted-routing.test.ts": "routing",
