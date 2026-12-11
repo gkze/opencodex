@@ -72,6 +72,7 @@ export const INTEGRATION_MARKS: Record<OverviewClientId | "antigravity", string 
   t3code: CLIENT_MARKS.t3code ?? null,
   // The Antigravity tab is a gateway-client switch, not an overview row.
   antigravity: "/provider-icons/antigravity-color.svg",
+  fx: CLIENT_MARKS.fx ?? null,
 };
 
 /**
