@@ -1938,6 +1938,15 @@
       "title": "Personal Fork Release",
       "scope": "Fork candidate verification, publication, update isolation and retention.",
       "documents": []
+    },
+    {
+      "path": "clients/fx.md",
+      "tier": 5,
+      "title": "fx Client Integration",
+      "scope": "fx private-profile custom connection ownership, loopback-only authentication and settings-size limits.",
+      "documents": [
+        "src/clients/"
+      ]
     }
   ],
   "contracts": {
