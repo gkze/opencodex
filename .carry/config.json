@@ -97,7 +97,7 @@
       "id": "fx-client-export",
       "branch": "carry/patches/fx-client-export",
       "requires": [
-        "manifest-size-allowance"
+        "fork-release-channel"
       ],
       "droppable": true,
       "verify": [
@@ -201,6 +201,9 @@
           "tests/routing/fastwire-ultrafast-tier.test.ts",
           "gui/tests/claude-code-fast-mode.test.tsx"
         ]
+      ],
+      "requires": [
+        "fx-client-export"
       ]
     },
     {
@@ -241,7 +244,7 @@
       "id": "fork-release-channel",
       "branch": "carry/patches/fork-release-channel",
       "requires": [
-        "manifest-size-allowance"
+        "git-install-preparation"
       ],
       "sensitive": true,
       "verify": [
@@ -276,6 +279,9 @@
           "tests/oauth/dsh-browser.test.ts",
           "tests/oauth/dsh-login.test.ts"
         ]
+      ],
+      "requires": [
+        "provider-tier-contracts"
       ]
     },
     {
