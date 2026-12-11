@@ -1,0 +1,157 @@
+name: Publish fork nightly
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Exact promoted gkze/patches commit SHA to build and release
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: fork-nightly-publish
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.repository == 'gkze/opencodex'
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: carry/control
+          sparse-checkout: scripts/fork
+          path: _control
+          persist-credentials: false
+      - uses: ./.github/actions/setup-project-bun
+        with:
+          role: test-runner
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run privacy:scan
+      - run: bun run structure:check
+      - run: bun test tests/ci-workflows/file-size-ratchet.test.ts
+      - name: Prepare fork package
+        id: package
+        env:
+          FORK_CANDIDATE: ${{ inputs.sha }}
+        run: node _control/scripts/fork/package.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fork-package
+          path: dist/fork/*
+          if-no-files-found: error
+          retention-days: 3
+  test:
+    if: github.repository == 'gkze/opencodex'
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-project-bun
+        with:
+          role: test-runner
+      - name: Install dependencies and build the dashboard exercised by tests
+        run: |
+          bun install --frozen-lockfile
+          cd gui
+          bun install --frozen-lockfile
+          bun run build
+      - name: Run every test in bounded fresh-process batches
+        env:
+          TEST_SHARD: ${{ matrix.shard }}/4
+          BUN_TEST_FILE_SCOPE: all
+          BUN_TEST_PARALLEL: '2'
+        run: |
+          bash scripts/ci/run-bun-test-batches.sh "$TEST_SHARD" && exit 0
+          echo "::warning::shard ${TEST_SHARD} failed; retrying once on a fresh process"
+          bash scripts/ci/run-bun-test-batches.sh "$TEST_SHARD"
+  assets:
+    if: github.repository == 'gkze/opencodex'
+    needs: validate
+    uses: ./.github/workflows/fork-build-assets.yml
+    with:
+      sha: ${{ inputs.sha }}
+      version: ${{ needs.validate.outputs.version }}
+  smoke:
+    if: github.repository == 'gkze/opencodex'
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15-intel, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: carry/control
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: fork-package
+          path: dist/fork
+      - name: Install and run exact package
+        run: node scripts/fork/smoke.mjs dist/fork
+  publish:
+    if: github.repository == 'gkze/opencodex'
+    needs: [validate, test, smoke, assets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      packages: write
+      actions: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: carry/control
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          registry-url: https://npm.pkg.github.com
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: fork-package
+          path: dist/fork
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: fork-assets-*
+          path: dist/platform
+          merge-multiple: false
+      - run: node --test scripts/fork/run.test.js
+      - name: Publish checked package and release assets
+        timeout-minutes: 25
+        env:
+          CARRY_PROMOTED: "1"
+          NODE_AUTH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          FORK_PUSH_TOKEN: ${{ secrets.FORK_PUSH_TOKEN }}
+          CI: "true"
+          GH_PROMPT_DISABLED: "1"
+          GIT_TERMINAL_PROMPT: "0"
+          GIT_ASKPASS: "true"
+          SSH_ASKPASS: "true"
+          npm_config_yes: "true"
+          FORK_CANDIDATE: ${{ inputs.sha }}
+        run: node scripts/fork/publish.mjs dist/fork dist/platform

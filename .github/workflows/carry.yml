@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     outputs:
+      candidate: ${{ steps.refresh.outputs.candidate }}
       run: ${{ steps.refresh.outputs.run }}
     steps:
       - name: Check out the control branch
@@ -61,6 +62,9 @@ jobs:
     needs: refresh
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
     steps:
       - name: Check out the control branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,9 +79,16 @@ jobs:
           path: ${{ runner.temp }}/carry-run
 
       - name: Publish the stack
+        id: promote
         uses: gkze/carry@8f11e80d06a2af5263e9d467a8473cd1f01888ec # v0.4.0
         with:
           command: promote
           manifest: ${{ runner.temp }}/carry-run/${{ needs.refresh.outputs.run }}/manifest.json
           transfer: ${{ runner.temp }}/carry-run/${{ needs.refresh.outputs.run }}/transfer.git
           token: ${{ secrets.FORK_PUSH_TOKEN }}
+
+      - name: Trigger fork nightly publish
+        if: steps.promote.outputs.promotion == 'Promoted'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run fork-nightly-publish.yml --ref carry/control -f sha="${{ needs.refresh.outputs.candidate }}"
