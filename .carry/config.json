@@ -6,7 +6,7 @@
   },
   "fork": {
     "remote": "origin",
-    "branch": "carry/published"
+    "branch": "gkze/patches"
   },
   "regenerate": [
     {
