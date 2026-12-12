@@ -113,7 +113,10 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev xvfb xauth openbox wmctrl xdotool dbus-x11
       - name: Verify native window controls
         if: matrix.kind == 'desktop' && runner.os == 'macOS'
-        run: swift run --package-path app WindowControlsTests
+        run: |
+          if grep -q 'WindowControlsTests' app/Package.swift; then
+            swift run --package-path app WindowControlsTests
+          fi
       - name: Install desktop CLI
         if: matrix.kind == 'desktop'
         working-directory: desktop

@@ -325,5 +325,9 @@
       "test",
       "tests/ci-workflows/file-size-ratchet.test.ts"
     ]
-  ]
+  ],
+  "repair": {
+    "harness": "pi",
+    "model": "opencode/claude-sonnet-4-6"
+  }
 }
