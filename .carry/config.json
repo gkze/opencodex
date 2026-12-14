@@ -61,7 +61,6 @@
       "requires": [
         "source-archive-builds"
       ],
-      "sensitive": true,
       "verify": [
         [
           "bun",
