@@ -1,4 +1,4 @@
-# Client Integrations
+# Client Integrations — [fx](fx.md)
 
 Shared parsing and streaming follow the [request-copy](../transports/byte-accounting.md#request-copy-accounting) and [stream-buffer accounting](../transports/byte-accounting.md#stream-buffer-accounting) contracts.
 
