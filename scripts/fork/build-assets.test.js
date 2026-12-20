@@ -209,3 +209,16 @@ test('streamed output keeps the failure line the classifier reads, across chunks
   assert.match(result.error.message, /exit 1/);
   assert.deepEqual(await streamed(process.execPath, ['-e', '']), { ok: true, tail: '' });
 });
+
+test('scratch cleanup retries transient locks and reports persistent failures', async () => {
+  const { cleanScratch } = await import('./build-assets.mjs');
+  const busy = Object.assign(new Error('locked'), { code: 'EBUSY' });
+  let calls = 0;
+  const wait = async () => {};
+  await cleanScratch('dir', () => { if (++calls < 3) throw busy; }, wait);
+  assert.equal(calls, 3);
+  await assert.rejects(cleanScratch('dir', () => { throw busy; }, wait), busy);
+  calls = 0;
+  await assert.rejects(cleanScratch('dir', () => { calls++; throw new Error('bad path'); }, wait), /bad path/);
+  assert.equal(calls, 1);
+});

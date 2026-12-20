@@ -111,6 +111,7 @@
           "tests/ci-workflows/client-support-matrix.test.ts",
           "tests/ci-workflows/client-support-runtime.test.ts",
           "tests/clients/fx-client.test.ts",
+          "tests/clients/route-intent.test.ts",
           "tests/clients/integrations-state.test.ts",
           "tests/config/client-config-export-new-clients.test.ts",
           "tests/config/client-config-export.test.ts",

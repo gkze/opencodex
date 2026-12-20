@@ -69,6 +69,19 @@ export async function retryTransientBundle(runOnce, { attempts = bundleAttempts,
   }
 }
 
+// Windows can keep a handle open briefly after the runtime exits.
+export async function cleanScratch(directory, remove = rmSync, wait = delay) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      remove(directory, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (attempt >= 8 || !['EBUSY', 'ENOTEMPTY', 'EPERM'].includes(error.code)) throw error;
+      await wait(150 * (attempt + 1));
+    }
+  }
+}
+
 // Exercise the exact extracted executable with no real user config or keychain
 // operations. The keyring probe loads the addon only. HTTP smoke checks both the
 // runtime identity and packaged GUI (including its first JS asset).
@@ -127,7 +140,7 @@ export async function smokeRuntime(binary, version) {
         assert.ok(await Promise.race([stopped.then(() => true), delay(5000).then(() => false)]), 'Runtime cleanup failed');
       }
     }
-    rmSync(scratch, { recursive: true, force: true });
+    await cleanScratch(scratch);
   }
   return { version: 'passed', keyring: 'passed', healthz: 'passed', dashboard: 'passed' };
 }
@@ -162,7 +175,7 @@ async function standalone(target, version, out, file) {
       });
     } else run('tar', ['-xf', join(out, file), '-C', extracted]);
     return await smokeRuntime(join(extracted, process.platform === 'win32' ? 'ocx.exe' : 'ocx'), version);
-  } finally { rmSync(extracted, { recursive: true, force: true }); }
+  } finally { await cleanScratch(extracted); }
 }
 
 async function desktop(target, version, out, scratch) {
@@ -280,6 +293,6 @@ export async function main(argv) {
       updater: { mode: 'manual-install', endpoints: [], signatures: false }, smoke,
     });
     console.log(`Built ${contract.artifact}`);
-  } finally { rmSync(scratch, { recursive: true, force: true }); }
+  } finally { await cleanScratch(scratch); }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
