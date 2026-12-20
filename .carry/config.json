@@ -375,6 +375,14 @@
   ],
   "repair": {
     "harness": "pi",
-    "model": "opencode/claude-sonnet-5-5"
+    "model": "opencode/claude-sonnet-5-5",
+    "stack": true,
+    "downstream": [
+      [
+        "sh",
+        "-c",
+        "bun install --frozen-lockfile && bun run typecheck && bun run structure:check && bun test tests/ci-workflows/file-size-ratchet.test.ts"
+      ]
+    ]
   }
 }

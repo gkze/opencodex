@@ -9,8 +9,14 @@ on:
       - .carry/**
       - .github/workflows/carry.yml
   workflow_dispatch:
+    inputs:
+      recover:
+        description: Original Carry run and attempt for a failed build
+        type: string
+        required: false
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -39,14 +45,32 @@ jobs:
           key: carry-checks-${{ github.run_id }}
           restore-keys: carry-checks-
 
+      - name: Load the failed promotion manifest
+        if: inputs.recover != ''
+        id: recovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIOR: ${{ inputs.recover }}
+        run: |
+          set -euo pipefail
+          [[ "$PRIOR" =~ ^[0-9]+-[0-9]+$ ]]
+          id=${PRIOR%-*}
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" |
+            jq -e --arg sha "$GITHUB_SHA" '.path == ".github/workflows/carry.yml" and .head_sha == $sha'
+          gh run download "$id" --name carry-run --dir "$RUNNER_TEMP/prior"
+          manifest="$RUNNER_TEMP/prior/$PRIOR/manifest.json"
+          jq -e --arg run "$PRIOR" '.run == $run and (.recoveredFrom == null)' "$manifest"
+          echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
+
       - name: Refresh the stack
         id: refresh
-        uses: gkze/carry@3a182e709914a8aa0d9496e78cc4fbb4736241f8 # v0.6.0
+        uses: gkze/carry@ed44a594461253116d99da6577137785e98469f1 # v0.9.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         with:
           command: refresh
+          manifest: ${{ steps.recovery.outputs.manifest }}
           state: ${{ runner.temp }}/carry
           token: ${{ github.token }}
 
@@ -81,7 +105,7 @@ jobs:
 
       - name: Publish the stack
         id: promote
-        uses: gkze/carry@3a182e709914a8aa0d9496e78cc4fbb4736241f8 # v0.6.0
+        uses: gkze/carry@ed44a594461253116d99da6577137785e98469f1 # v0.9.0
         with:
           command: promote
           manifest: ${{ runner.temp }}/carry-run/${{ needs.refresh.outputs.run }}/manifest.json
@@ -92,4 +116,5 @@ jobs:
         if: steps.promote.outputs.promotion == 'Promoted'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run fork-nightly-publish.yml --ref carry/control -f sha="${{ needs.refresh.outputs.candidate }}"
+          ORIGINAL: ${{ !inputs.recover && needs.refresh.outputs.run || '' }}
+        run: gh workflow run fork-nightly-publish.yml --ref carry/control -f sha="${{ needs.refresh.outputs.candidate }}" -f carry_run="$ORIGINAL"

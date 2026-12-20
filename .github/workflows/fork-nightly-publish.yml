@@ -2,6 +2,10 @@ name: Publish fork nightly
 on:
   workflow_dispatch:
     inputs:
+      carry_run:
+        description: Original Carry run and attempt for build recovery
+        type: string
+        required: false
       sha:
         description: Exact promoted gkze/patches commit SHA to build and release
         required: true
@@ -155,3 +159,25 @@ jobs:
           npm_config_yes: "true"
           FORK_CANDIDATE: ${{ inputs.sha }}
         run: node scripts/fork/publish.mjs dist/fork dist/platform
+
+  recover:
+    needs: validate
+    if: failure() && github.repository == 'gkze/opencodex' && needs.validate.result == 'failure' && inputs.carry_run != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Request one recovery for a failed source check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIOR: ${{ inputs.carry_run }}
+          CHECK: '^Run bun (run (typecheck|structure:check)|test tests/ci-workflows/file-size-ratchet.test.ts)$'
+        run: |
+          set -euo pipefail
+          [[ "$PRIOR" =~ ^[0-9]+-[0-9]+$ ]]
+          jobs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"
+          if gh api "$jobs?per_page=100" | jq -e --arg check "$CHECK" \
+            'any(.jobs[].steps[]?; .conclusion == "failure" and (.name | test($check)))'; then
+            gh workflow run carry.yml -R "$GITHUB_REPOSITORY" --ref carry/control -f recover="$PRIOR"
+          fi
