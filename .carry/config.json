@@ -342,8 +342,10 @@
           "--frozen-lockfile"
         ],
         [
-          "bun",
-          "test",
+          "sh",
+          "-ec",
+          "pin=$(bun -e 'const v = require(\"./package.json\").testRunnerBun; if (!/^\\d+\\.\\d+\\.\\d+$/.test(v)) process.exit(1); console.log(v)'); exec npx --yes \"bun@$pin\" test \"$@\"",
+          "test-runner",
           "tests/claude-integration/claude-desktop-first-party.test.ts",
           "tests/clients/client-lifecycle-lock.test.ts",
           "tests/claude-integration/claude-desktop-remote-hub.test.ts",
