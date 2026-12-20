@@ -98,6 +98,7 @@ const SEMANTICS_KEY: Record<FileIntegrationClientId, TKey> = {
   t3code: "integrations.semantics.t3code",
   "github-copilot-app": "integrations.semantics.githubCopilotApp",
   "github-copilot": "integrations.semantics.githubCopilot",
+  fx: "integrations.semantics.fx",
 };
 
 const TAB_LABEL_KEY: Record<FileIntegrationClientId, TKey> = {
@@ -127,6 +128,7 @@ const TAB_LABEL_KEY: Record<FileIntegrationClientId, TKey> = {
   t3code: "integrations.tab.t3code",
   "github-copilot-app": "integrations.tab.githubCopilotApp",
   "github-copilot": "integrations.tab.githubCopilot",
+  fx: "integrations.tab.fx",
 };
 
 type FileIntegrationPageProps = {
