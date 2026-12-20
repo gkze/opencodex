@@ -1124,6 +1124,7 @@
   "turn-replay-gate.test.ts": "lib",
   "types-barrel-identity.test.ts": "config",
   "uninstall.test.ts": "cli",
+  "fork-updates.test.ts": "update",
   "update-badge.test.ts": "update",
   "update-bounded-json.test.ts": "update",
   "update-bun-ownership-lease.test.ts": "update",
