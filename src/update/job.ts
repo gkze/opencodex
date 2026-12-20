@@ -27,7 +27,7 @@ import { createUpdateServiceHomePolicy, inspectUpdateServiceHome, type UpdateSer
 import { runUpdateRestartWithOwnershipLease, type ServiceOwnershipResolution } from "./restart-ownership";
 import { restartServiceManagerAfterUpdate, unsettledManagerRestartFailure, unsupervisedRestartFailure, type ManagerRestartFn } from "./job-supervised-restart";
 import {
-  type Channel, type Installer,
+  type Channel, type Installer, forkUpdateCheckResult,
   PKG, STANDALONE_UPDATE_HINT,
   checkUpdatePackageIntegrity,
   currentVersion,
@@ -463,6 +463,7 @@ export function checkForUpdate(
   const ownership = deps.detectInstallOwnership?.();
   const installer = ownership?.installer ?? deps.detectInstall();
   const channel = requestedChannel ?? normalizeUpdateChannel(null, current);
+  const forkResult = forkUpdateCheckResult(current, channel, installer); if (forkResult) return forkResult;
   const managedRelease = installer === "source" && deps.managedReleaseDirectory?.() === true;
   const latest = (installer === "source" && !managedRelease) || installer === "standalone" ? null : deps.latestVersion(channel);
   const updateAvailable = !!latest && isNewer(latest, current, channel);
