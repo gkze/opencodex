@@ -1412,5 +1412,6 @@
   "usage-claude-5-6-pricing.test.ts": "usage",
   "link-ultrafast-settings.test.ts": "clients",
   "catalog-ultrafast-cache.test.ts": "codex-integration",
-  "fastwire-ultrafast-regressions.test.ts": "routing"
+  "fastwire-ultrafast-regressions.test.ts": "routing",
+  "dsh-browser.test.ts": "oauth"
 }
