@@ -379,6 +379,7 @@
   "repair": {
     "harness": "pi",
     "model": "opencode/claude-sonnet-5-5",
+    "progressTurns": 20,
     "stack": true,
     "downstream": [
       [
