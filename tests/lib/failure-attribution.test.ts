@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { comboFailureCooldownScope, comboFailureDecision } from "../../src/combos/failover";
+import { classifyError } from "../../src/lib/errors";
 import {
   deriveRequestFailureAttribution,
   deriveRequestFailureCause,
@@ -175,6 +177,13 @@ describe("request failure attribution", () => {
     expect(deriveRequestFailureCause({ status: 402 })).toBe("quota-exhausted");
   });
 
+  test("a 412 is a rejected request, because a status alone cannot prove a suspension", () => {
+    // Attribution reads closed facts only, never upstream text, so it cannot tell a provider's
+    // account suspension (also a 412) from an ordinary precondition failure. Combo failover
+    // reads the wording; this table must not promote every 412 to account state.
+    expect(deriveRequestFailureCause({ status: 412 })).toBe("payload-rejected");
+  });
+
   test("a local refusal is attributed to this proxy rather than to upstream", () => {
     expect(deriveRequestFailureCause({ status: 502, locallyAnswered: true })).toBe("local-refusal");
   });
@@ -202,5 +211,37 @@ describe("request failure attribution", () => {
     expect(deriveRequestFailureStage({ status: 502, outputObserved: true })).toBe("semantic-output");
     expect(deriveRequestFailureStage({ status: 502, outputObserved: true, sideEffectObserved: true }))
       .toBe("side-effect");
+  });
+});
+
+describe("provider account suspension (412) in combo failover", () => {
+  const suspended = "Account town is suspended, possibly due to reaching the monthly spending limit or failure to pay past invoices.";
+
+  test("a suspended account cools the whole provider, a bare precondition failure only the target", () => {
+    // Fireworks reports a suspended account as 412 with a null error code; its wording on that
+    // status is the provider-wide evidence.
+    expect(comboFailureCooldownScope(412, suspended)).toBe("provider");
+    expect(comboFailureCooldownScope(412, "precondition failed")).toBe("target");
+  });
+
+  test("a suspended-account 412 hops instead of ending the chain", () => {
+    // Real Fireworks body (2026-09-24): the classifier must read the billing prose and the
+    // decision must treat the refusal as provider state, the way a 402 is treated.
+    const body = `Provider error 412: ${suspended} Please go to https://fireworks.ai/account/billing for more information.`;
+    expect(classifyError(412, "upstream_error", body).code).toBe("insufficient_quota");
+    expect(comboFailureDecision(412, body)).toBe("hop");
+    expect(comboFailureDecision(412, body, { code: null })).toBe("hop");
+    // Without the suspension wording it is an ordinary precondition failure: generic terminal verdict.
+    expect(classifyError(412, "upstream_error", "precondition failed").code).not.toBe("insufficient_quota");
+    expect(comboFailureDecision(412, "precondition failed")).toBe("stop");
+  });
+
+  test.each([400, 422])("HTTP %s body echoing suspension wording is not account state", status => {
+    // A validation error can quote the prompt back (#7625); the wording is evidence only on the
+    // status the provider actually uses for it.
+    const echoed = "Invalid parameter: value quotes 'Account town is suspended'";
+    expect(classifyError(status, "upstream_error", echoed).code).not.toBe("insufficient_quota");
+    expect(comboFailureCooldownScope(status, echoed)).toBe("target");
+    expect(comboFailureDecision(status, echoed)).toBe("stop");
   });
 });
