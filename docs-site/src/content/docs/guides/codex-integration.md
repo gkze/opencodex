@@ -143,9 +143,8 @@ are not rewritten.
 
 ### Fast mode
 
-The injected `fast_mode` follows the tri-state `fastMode` setting: `true` writes `fast_mode = true`,
-`false` writes `fast_mode = false`, and unset leaves an existing `fast_mode` untouched without
-adding a `[features]` table.
+Both `true` and `"ultrafast"` set `fast_mode = true`. The proxy selects the tier, and the picker shows it only for supported rows.
+`false` disables Fast mode. Leaving `fastMode` unset preserves existing values and adds no `[features]` table.
 
 Fast mode is separate from voice transport. A supported model's service-tier speed description
 does not guarantee lower microphone, WebRTC, or end-to-end voice latency through OpenCodex.
