@@ -28,6 +28,7 @@ export const FILE_INTEGRATION_CLIENTS = [
   "t3code",
   "github-copilot-app",
   "github-copilot",
+  "fx",
 ] as const;
 
 export type FileIntegrationClientId = (typeof FILE_INTEGRATION_CLIENTS)[number];

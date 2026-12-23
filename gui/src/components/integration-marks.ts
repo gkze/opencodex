@@ -74,6 +74,7 @@ export const INTEGRATION_MARKS: Record<OverviewClientId | "antigravity", string 
   "github-copilot": CLIENT_MARKS["github-copilot"] ?? null,
   // The Antigravity tab is a gateway-client switch, not an overview row.
   antigravity: "/provider-icons/antigravity-color.svg",
+  fx: CLIENT_MARKS.fx ?? null,
 };
 
 /**
