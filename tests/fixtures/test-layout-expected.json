@@ -858,6 +858,7 @@
   "platform-dialog-guard.test.ts": "gui",
   "plugin-loader.test.ts": "lib",
   "plugin-upstream-hooks.test.ts": "lib",
+  "fx-client.test.ts": "clients",
   "pnpm-command-isolation.test.ts": "update",
   "policy-execution.test.ts": "routing",
   "pool-kernel-generic-sweep.test.ts": "oauth",
