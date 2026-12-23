@@ -1414,5 +1414,8 @@
   "jev-model-profile-routing.test.ts": "routing",
   "provider-header-env-refs.test.ts": "providers",
   "generation-fence.test.ts": "lib",
-  "usage-claude-5-6-pricing.test.ts": "usage"
+  "usage-claude-5-6-pricing.test.ts": "usage",
+  "link-ultrafast-settings.test.ts": "clients",
+  "catalog-ultrafast-cache.test.ts": "codex-integration",
+  "fastwire-ultrafast-regressions.test.ts": "routing"
 }
