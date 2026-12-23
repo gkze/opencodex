@@ -178,6 +178,8 @@ const CLIENT_MANAGED_PATHS = {
   t3code: [["providerInstances", OPENCODE_PROVIDER_ID]],
   "github-copilot-app": [["model_providers", OPENCODE_PROVIDER_ID], ["provider_models", OPENCODE_PROVIDER_ID]],
   "github-copilot": [["providers", `[name=${OPENCODE_PROVIDER_ID}]`], ["models", DYNAMIC_SEGMENT]],
+  // fx defines a custom connection only at the top level of ~/.fx/settings.json.
+  fx: [["providers", OPENCODE_PROVIDER_ID]],
 } satisfies Record<IntegrationClientId, readonly (readonly string[])[]>;
 
 /** Not a configuration surface. Exported so a parity case can compare it against the shipped clients. */
