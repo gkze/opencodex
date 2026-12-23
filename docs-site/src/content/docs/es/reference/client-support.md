@@ -48,6 +48,7 @@ opencodex es una única pasarela local para tus herramientas de programación co
 | T3 Code | — | JSON | Sí | Anthropic Messages | test-covered ([prueba](https://github.com/lidge-jun/opencodex/blob/dev/tests/clients/t3code-client.test.ts)) | — | Solo escucha local. Antes de aplicar los cambios, se ejecuta una comprobación específica del cliente que puede rechazarlos. |
 | GitHub Copilot Desktop App | — | JSON | Sí | Responses | test-covered ([prueba](https://github.com/lidge-jun/opencodex/blob/dev/tests/clients/desktop-copilot-client.test.ts)) | — | Solo escucha local. Antes de aplicar los cambios, se ejecuta una comprobación específica del cliente que puede rechazarlos. [guía](/es/guides/github-copilot-app/) |
 | GitHub Copilot CLI | — | JSON | Sí | Compatible con OpenAI (endpoint elegido por el cliente) | test-covered ([prueba](https://github.com/lidge-jun/opencodex/blob/dev/tests/clients/copilot-cli-client.test.ts)) | — | Solo escucha local. Antes de aplicar los cambios, se ejecuta una comprobación específica del cliente que puede rechazarlos. |
+| fx | — | JSON | Sí | Chat Completions (revisado) | test-covered ([prueba](https://github.com/lidge-jun/opencodex/blob/dev/tests/clients/fx-client.test.ts)) | — | Solo escucha local. El cliente elige el endpoint a partir de este ajuste (revisado según el comportamiento documentado del cliente). |
 
 ## Clientes de gateway
 

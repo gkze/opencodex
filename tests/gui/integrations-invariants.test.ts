@@ -285,6 +285,9 @@ describe("every client survives a full lifecycle", () => {
     t3code: '{"favorites":[],"providerInstances":{"codex_personal":{"driver":"codex","config":{"homePath":"~/.codex"}}}}\n',
     // Copilot's providers and models are arrays keyed by name and id, so the user's entry is a sibling element.
     "github-copilot": '{"providers":[{"name":"mine","type":"openai","baseUrl":"http://keep-me/v1"}],"models":[{"id":"mine","provider":"mine"}]}\n',
+    // fx's settings.json is a user PROFILE, so the seed carries unrelated
+    // settings (a theme, and a second connection) the writer must leave alone.
+    fx: '{\n  "theme": "dark",\n  "providers": {\n    "mine": { "protocol": "openai-chat-completions", "base_url": "http://keep-me/v1", "auth": { "type": "none" } }\n  }\n}\n',
   };
   /** Where the seed's user-owned entry lives when the seed is a sequence. */
   const USER_ELEMENT: Partial<Record<IntegrationClientId, readonly string[]>> = {
