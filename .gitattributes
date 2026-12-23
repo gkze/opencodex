@@ -14,3 +14,5 @@ native/goat2/** -text
 
 # Captured OpenCodex homes are compared by SHA-256, so git must not change their line endings.
 tests/fixtures/homes/** -text
+
+.github/workflows/*.lock.yml linguist-generated=true

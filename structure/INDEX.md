@@ -229,6 +229,7 @@ Background service, docs, release, and design discipline.
 | [`ops/release-promotion.md`](ops/release-promotion.md) | Release holds on dev and the preview evidence of commit and lockfiles that a stable release has to match. |
 | [`ops/windows-code-signing.md`](ops/windows-code-signing.md) | SignPath Authenticode signing in the release legs and the per-release signing statement in the release body. |
 | [`design-methodology.md`](design-methodology.md) | Stage ordering for new GUI, CLI, and user-facing surfaces. |
+| [`ops/fork-release.md`](ops/fork-release.md) | Fork candidate verification, publication, update isolation and retention. |
 | [`ops/cross-platform-ci.md`](ops/cross-platform-ci.md) | Test lanes, platform coverage, aggregate gating, and release CI proof. |
 | [`ops/test-sandbox-cleanup.md`](ops/test-sandbox-cleanup.md) | Test-runner home, case-scoped lifecycle teardown, and Bun test lock generation ownership. |
 | [`ops/release-home-fixtures.md`](ops/release-home-fixtures.md) | Homes written by published releases for update tests: capture safety, manifest, and content rules. |
