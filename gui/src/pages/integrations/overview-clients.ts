@@ -167,6 +167,7 @@ const FILE_LABEL_KEY: Record<FileIntegrationClientId, TKey> = {
   t3code: "integrations.tab.t3code",
   "github-copilot-app": "integrations.tab.githubCopilotApp",
   "github-copilot": "integrations.tab.githubCopilot",
+  fx: "integrations.tab.fx",
 };
 
 /** A file client's block is in the file for both `current` and `stale`. */
