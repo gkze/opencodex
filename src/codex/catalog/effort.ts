@@ -34,13 +34,24 @@ import { providerDestinationResolvedError } from "../../lib/destination-policy";
 import { redactSecretString, redactUserPath } from "../../lib/redact";
 import upstreamModelsSnapshot from "../data/upstream-models.json";
 
+/**
+ * Copy for the canonical Ultra Fast tier row.
+ *
+ * Upstream's own spelling of this description is "The fastest available responses for
+ * latency-sensitive work." (live `/models` roster, client 0.162.0, 2026-10-13), so a routed row
+ * that declares the tier describes it the same way rather than inventing marketing copy.
+ */
+const ULTRA_FAST_TIER_DESCRIPTION = "The fastest available responses for latency-sensitive work.";
+
 
 import { generatedModelMetadata, readCatalog, readCodexCatalogPath } from "./parsing";
 import type { CatalogModel, RawEntry } from "./parsing";
 import { UPSTREAM_NATIVE_ENTRIES } from "./metadata";
 import { nativeModelSupportsPersistent, repairPersistentLevel } from "./persistent-reasoning";
 import { applyConfiguredUltraFast, clearComboServiceTiers } from "./configured-tiers";
+import { publishUltraFastTier } from "./operator-tiers";
 import { nativeOpenAiCapabilitySourceSlug, SELF_DESCRIBED_NATIVE_OPENAI_MODELS, NATIVE_GPT63_ASTRA_MODEL, NATIVE_RESERVE_MODEL } from "./native-models";
+import { NATIVE_ULTRAFAST_SERVICE_TIER } from "./native-ultrafast";
 import { isReserveCatalogProjection } from "./reserve";
 import { loadBundledCatalogObservation } from "./bundled";
 import type { BundledCatalogDeps, ReadonlyRawCatalog } from "./bundled";
@@ -236,6 +247,17 @@ export function applyCatalogModelMetadata(entry: RawEntry, model?: CatalogModel,
     entry.default_service_tier = null;
     applyConfiguredUltraFast(entry, undefined, true, false);
   }
+  if (model.supportsUltraFast === true) {
+    // Ultra Fast rides beside the Fast row rather than replacing it, and its declaration is the
+    // provider/model evidence `supportsUltraFast` carries — this never invents a tier for a pair
+    // that declared nothing. Fast and Flex rows written above are kept as they are.
+    publishUltraFastTier(entry, {
+      id: "ultrafast",
+      // Clients key on the name: Codex CLI makes it a slash command, T3 Code matches "Ultrafast".
+      name: NATIVE_ULTRAFAST_SERVICE_TIER.name,
+      description: ULTRA_FAST_TIER_DESCRIPTION,
+    });
+  }
   stampCapabilityProvenance(entry, model);
 }
 
@@ -286,6 +308,11 @@ function stampCapabilityProvenance(entry: RawEntry, model: CatalogModel): void {
     ...(Array.isArray(model.capabilities) && model.capabilities.length > 0
       ? { capabilities: [...model.capabilities] }
       : {}),
+    // Evidence for the Ultra Fast row emitted above. The catalog merge reads this to tell a tier
+    // THIS build derived from a provider/model declaration apart from one an operator wrote by
+    // hand, which the separate `ultraFastTier` opt-in governs. Without it, a row that merely
+    // inherited tier metadata from a native template would look like evidence.
+    ...(model.supportsUltraFast === true ? { ultra_fast: true } : {}),
   };
 }
 
