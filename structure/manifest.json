@@ -1070,6 +1070,13 @@
       "documents": []
     },
     {
+      "path": "ops/fork-release.md",
+      "tier": 6,
+      "title": "Personal Fork Release",
+      "scope": "Fork candidate verification, publication, update isolation and retention.",
+      "documents": []
+    },
+    {
       "path": "ops/cross-platform-ci.md",
       "tier": 6,
       "title": "Cross-platform CI",
