@@ -88,6 +88,23 @@
           "test",
           "tests/ci-workflows/git-install-prepare.test.ts"
         ]
+      ],
+      "jsonRepairs": [
+        {
+          "path": "structure/manifest/operations-and-process.json",
+          "kind": "insert",
+          "key": "path",
+          "entry": {
+            "path": "ops/git-installs.md",
+            "tier": 6,
+            "title": "Git Installation Preparation",
+            "scope": "Trusted Git installation lifecycle and source archive prerequisite.",
+            "documents": [
+              "package.json",
+              "scripts/git-install-prepare.ts"
+            ]
+          }
+        }
       ]
     },
     {

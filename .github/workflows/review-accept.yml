@@ -1,0 +1,185 @@
+# Opt-in GitHub PR approval handler for Carry review PRs. Copy this workflow to
+# the fork's control branch as .github/workflows/review-accept.yml.
+#
+# When the repository owner approves a `github-actions[bot]` review PR
+# (`carry/review/<id>` -> `carry/review-base/<id>`), this workflow verifies the
+# reviewed commit SHA (`review.commit_id`), leases and updates the configured
+# patch branch atomically with `CARRY_PUSH_TOKEN`, closes the PR, and
+# dispatches `carry.yml` to refresh and publish the stack.
+name: Carry Accept Review
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  accept:
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.review.author_association == 'OWNER' &&
+      github.event.pull_request.state == 'open' &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'carry/review/') &&
+      startsWith(github.event.pull_request.base.ref, 'carry/review-base/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: carry-review-accept-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Check out the control branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Validate approved review proposal
+        id: validate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          REVIEW_COMMIT_ID: ${{ github.event.review.commit_id }}
+        run: |
+          set -euo pipefail
+
+          patch="${PR_HEAD_REF#carry/review/}"
+          if [[ ! "$patch" =~ ^[a-z][a-z0-9-]*$ ]]; then
+            printf 'Invalid patch ID from head ref: %s\n' "$PR_HEAD_REF" >&2
+            exit 1
+          fi
+          if [[ "$PR_BASE_REF" != "carry/review-base/${patch}" ]]; then
+            printf 'Unexpected base ref: %s\n' "$PR_BASE_REF" >&2
+            exit 1
+          fi
+          marker="<!-- carry:review:${patch} -->"
+          if [[ "$PR_BODY" != *"$marker"* ]]; then
+            printf 'Pull request body is missing marker %s\n' "$marker" >&2
+            exit 1
+          fi
+          if [[ ! "$REVIEW_COMMIT_ID" =~ ^[0-9a-f]{40}$ ]]; then
+            printf 'Invalid reviewed commit SHA: %s\n' "$REVIEW_COMMIT_ID" >&2
+            exit 1
+          fi
+
+          patch_branch="$(
+            jq -r --arg id "$patch" '
+              .patches[] | select(.id == $id) | .branch
+            ' .carry/config.json
+          )"
+          if [[ -z "$patch_branch" ]]; then
+            printf 'Patch %s is not configured in .carry/config.json\n' "$patch" >&2
+            exit 1
+          fi
+
+          review_sha="$(
+            gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/carry/review/${patch}" \
+            | jq -r '.object.sha'
+          )"
+          if [[ "$review_sha" != "$REVIEW_COMMIT_ID" ]]; then
+            printf 'Review branch moved to %s (approved %s); re-review required\n' \
+              "$review_sha" "$REVIEW_COMMIT_ID" >&2
+            exit 1
+          fi
+
+          commit_message="$(
+            gh api "repos/${GITHUB_REPOSITORY}/git/commits/${REVIEW_COMMIT_ID}" \
+            | jq -r '.message'
+          )"
+          trailer_count="$(
+            printf '%s\n' "$commit_message" \
+            | grep -c -E "^Patch-Id:[[:space:]]*${patch}$" || true
+          )"
+          if [[ "$trailer_count" -ne 1 ]]; then
+            printf 'Reviewed commit %s does not carry Patch-Id: %s\n' \
+              "$REVIEW_COMMIT_ID" "$patch" >&2
+            exit 1
+          fi
+
+          repo_id="$(
+            gh api "repos/${GITHUB_REPOSITORY}" | jq -r '.node_id'
+          )"
+          before_oid="$(
+            gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${patch_branch}" \
+            | jq -r '.object.sha'
+          )"
+
+          {
+            printf 'patch=%s\n' "$patch"
+            printf 'patch_branch=%s\n' "$patch_branch"
+            printf 'commit=%s\n' "$REVIEW_COMMIT_ID"
+            printf 'repo_id=%s\n' "$repo_id"
+            printf 'before_oid=%s\n' "$before_oid"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Advance configured patch branch atomically
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.FORK_PUSH_TOKEN }}
+          REPO_ID: ${{ steps.validate.outputs.repo_id }}
+          PATCH_BRANCH: ${{ steps.validate.outputs.patch_branch }}
+          BEFORE_OID: ${{ steps.validate.outputs.before_oid }}
+          AFTER_OID: ${{ steps.validate.outputs.commit }}
+        run: |
+          set -euo pipefail
+
+          jq -n \
+            --arg repo "$REPO_ID" \
+            --arg ref "refs/heads/${PATCH_BRANCH}" \
+            --arg before "$BEFORE_OID" \
+            --arg after "$AFTER_OID" '{
+              query: "mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }",
+              variables: {
+                input: {
+                  repositoryId: $repo,
+                  refUpdates: [
+                    {
+                      name: $ref,
+                      beforeOid: $before,
+                      afterOid: $after,
+                      force: true
+                    }
+                  ]
+                }
+              }
+            }' \
+          | gh api graphql --input - >/dev/null
+
+      - name: Close review PR and dispatch Carry refresh
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PATCH_ID: ${{ steps.validate.outputs.patch }}
+          PATCH_BRANCH: ${{ steps.validate.outputs.patch_branch }}
+          COMMIT_SHA: ${{ steps.validate.outputs.commit }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+
+          run_url="${GITHUB_SERVER_URL%/}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          comment="$(
+            jq -rn \
+              --arg patch "$PATCH_ID" \
+              --arg branch "$PATCH_BRANCH" \
+              --arg sha "$COMMIT_SHA" \
+              --arg run_url "$run_url" \
+              '"Accepted `\($sha)` onto `\($branch)` for patch `\($patch)` ([workflow run](\($run_url))). Triggering a fresh Carry refresh."'
+          )"
+          jq -n --arg body "$comment" '{ body: $body }' \
+          | gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --input - >/dev/null
+
+          jq -n '{ state: "closed" }' \
+          | gh api --method PATCH "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --input - >/dev/null
+
+          jq -n --arg ref "$DEFAULT_BRANCH" '{ ref: $ref }' \
+          | gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/carry.yml/dispatches" --input - >/dev/null

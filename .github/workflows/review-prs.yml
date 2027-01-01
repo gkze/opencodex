@@ -1,0 +1,193 @@
+# Opt-in GitHub review pull request management for Carry. Copy this reusable
+# workflow to the fork's control branch as .github/workflows/review-prs.yml,
+# then call it from your Carry workflow after `promote`:
+#
+#   review-prs:
+#     if: always() && needs.promote.result == 'success'
+#     needs: [refresh, promote]
+#     permissions:
+#       pull-requests: write
+#     uses: ./.github/workflows/review-prs.yml
+#     with:
+#       reviews: ${{ needs.promote.outputs.reviews }}
+#       clear_resolved: ${{ needs.refresh.result == 'success' && 'true' || 'false' }}
+#
+# This workflow checks out no code and runs no third-party actions; it uses
+# `gh api` with `pull-requests: write` only to open or update one
+# `github-actions[bot]` pull request per patch in `reviews`, targeting
+# `carry/review-base/<id>` from `carry/review/<id>` so the diff shows only the
+# adapted patch commit without upstream drift.
+name: Carry Review PRs
+
+on:
+  workflow_call:
+    inputs:
+      reviews:
+        description:
+          Comma-separated patch IDs with adapted revisions pushed to
+          carry/review/<id> and carry/review-base/<id>.
+        required: false
+        default: ""
+        type: string
+      clear_resolved:
+        description:
+          Set to "true" after a full stack promotion to close open Carry review
+          PRs for patches no longer awaiting review.
+        required: false
+        default: "false"
+        type: string
+
+permissions: {}
+
+jobs:
+  review-prs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    concurrency:
+      group: carry-review-prs
+      cancel-in-progress: false
+    steps:
+      - name: Sync Carry review pull requests
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CARRY_REVIEWS: ${{ inputs.reviews }}
+          CARRY_CLEAR_RESOLVED: ${{ inputs.clear_resolved }}
+        run: |
+          set -euo pipefail
+
+          run_url="${GITHUB_SERVER_URL%/}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          patches_json="$(
+            jq -cn --arg reviews "${CARRY_REVIEWS:-}" '
+              $reviews
+              | split(",")
+              | map(gsub("^[ \t\r\n]+|[ \t\r\n]+$"; ""))
+              | map(select(length > 0))
+              | reduce .[] as $item (
+                  [];
+                  if index($item) then . else . + [$item] end
+                )
+            '
+          )"
+
+          while IFS= read -r patch; do
+            [[ -z "$patch" ]] && continue
+            if [[ ! "$patch" =~ ^[a-z][a-z0-9-]*$ ]]; then
+              printf 'Invalid patch ID: %s\n' "$patch" >&2
+              exit 1
+            fi
+          done < <(jq -r '.[]' <<< "$patches_json")
+
+          if [[ "$patches_json" == "[]" && "${CARRY_CLEAR_RESOLVED:-false}" != "true" ]]; then
+            exit 0
+          fi
+
+          open_prs="$(
+            gh api \
+              --paginate \
+              --slurp \
+              "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
+            | jq -c '
+                [.[][]]
+                | map(
+                    select(
+                      .user.login == "github-actions[bot]"
+                      and ((.body // "") | contains("<!-- carry:review:"))
+                    )
+                  )
+              '
+          )"
+
+          while IFS= read -r patch; do
+            [[ -z "$patch" ]] && continue
+            marker="<!-- carry:review:${patch} -->"
+            head="carry/review/${patch}"
+            base="carry/review-base/${patch}"
+            title="Carry review: ${patch}"
+            body="$(
+              jq -rn \
+                --arg marker "$marker" \
+                --arg patch "$patch" \
+                --arg head "$head" \
+                --arg base "$base" \
+                --arg run_url "$run_url" '
+                [
+                  $marker,
+                  "Carry produced an adapted revision for patch `\($patch)` that requires human review before shipping.",
+                  "The pull request compares `\($head)` against `\($base)` so the diff shows only the adapted patch commit on top of its derived base.",
+                  "Inspect the diff and the [workflow run](\($run_url)). To accept this revision onto the patch branch locally, run:\n\n```sh\ncarry patch accept \($patch) -m <manifest-or-reviews.json>\n```",
+                  "Do not merge this pull request into `\($base)`; the base branch exists only to keep the review diff focused."
+                ] | join("\n\n")
+              '
+            )"
+
+            existing_number="$(
+              jq -r --arg marker "$marker" --arg head "$head" '
+                map(
+                  select(
+                    ((.body // "") | contains($marker))
+                    or .head.ref == $head
+                  )
+                )
+                | sort_by(.number)
+                | .[0].number // empty
+              ' <<< "$open_prs"
+            )"
+
+            if [[ -z "$existing_number" ]]; then
+              jq -n \
+                --arg title "$title" \
+                --arg head "$head" \
+                --arg base "$base" \
+                --arg body "$body" \
+                '{ title: $title, head: $head, base: $base, body: $body }' \
+              | gh api --method POST "repos/${GITHUB_REPOSITORY}/pulls" --input - >/dev/null
+            else
+              if [[ ! "$existing_number" =~ ^[0-9]+$ ]]; then
+                printf 'Invalid pull request number: %s\n' "$existing_number" >&2
+                exit 1
+              fi
+              jq -n \
+                --arg title "$title" \
+                --arg base "$base" \
+                --arg body "$body" \
+                '{ title: $title, base: $base, body: $body }' \
+              | gh api --method PATCH "repos/${GITHUB_REPOSITORY}/pulls/${existing_number}" --input - >/dev/null
+            fi
+          done < <(jq -r '.[]' <<< "$patches_json")
+
+          if [[ "${CARRY_CLEAR_RESOLVED:-false}" == "true" ]]; then
+            while IFS=$'\t' read -r pr_number pr_patch; do
+              [[ -z "$pr_number" ]] && continue
+              if [[ ! "$pr_number" =~ ^[0-9]+$ ]]; then
+                printf 'Invalid pull request number: %s\n' "$pr_number" >&2
+                exit 1
+              fi
+              marker="<!-- carry:review:${pr_patch} -->"
+              closed_body="$(
+                jq -rn \
+                  --arg marker "$marker" \
+                  --arg patch "$pr_patch" \
+                  --arg run_url "$run_url" '
+                  [
+                    $marker,
+                    "Patch `\($patch)` no longer has a pending review proposal.",
+                    "Closed by the [workflow run](\($run_url))."
+                  ] | join("\n\n")
+                '
+              )"
+              jq -n --arg body "$closed_body" '{ body: $body, state: "closed" }' \
+              | gh api --method PATCH "repos/${GITHUB_REPOSITORY}/pulls/${pr_number}" --input - >/dev/null
+            done < <(
+              jq -r --argjson active "$patches_json" '
+                .[]
+                | (.body // "" | capture("<!-- carry:review:(?<patch>[a-z][a-z0-9-]*) -->") // null) as $m
+                | select($m != null)
+                | select(($active | index($m.patch)) == null)
+                | "\(.number)\t\($m.patch)"
+              ' <<< "$open_prs"
+            )
+          fi
