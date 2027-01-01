@@ -118,7 +118,7 @@ jobs:
                   $marker,
                   "Carry produced an adapted revision for patch `\($patch)` that requires human review before shipping.",
                   "The pull request compares `\($head)` against `\($base)` so the diff shows only the adapted patch commit on top of its derived base.",
-                  "Inspect the diff and the [workflow run](\($run_url)). To accept this revision onto the patch branch locally, run:\n\n```sh\ncarry patch accept \($patch) -m <manifest-or-reviews.json>\n```",
+                  "Inspect the diff and the [workflow run](\($run_url)). To accept this revision onto the patch branch from GitHub (with `review-accept.yml`), comment `/carry accept` on this pull request. To accept it locally, run:\n\n```sh\ncarry patch accept \($patch) -m <manifest-or-reviews.json>\n```",
                   "Do not merge this pull request into `\($base)`; the base branch exists only to keep the review diff focused."
                 ] | join("\n\n")
               '

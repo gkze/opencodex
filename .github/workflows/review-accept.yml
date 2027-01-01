@@ -1,29 +1,32 @@
-# Opt-in GitHub PR approval handler for Carry review PRs. Copy this workflow to
-# the fork's control branch as .github/workflows/review-accept.yml.
+# Opt-in GitHub PR acceptance handler for Carry review PRs. Copy this workflow
+# to the fork's control branch as .github/workflows/review-accept.yml.
 #
-# When the repository owner approves a `github-actions[bot]` review PR
-# (`carry/review/<id>` -> `carry/review-base/<id>`), this workflow verifies the
-# reviewed commit SHA (`review.commit_id`), leases and updates the configured
-# patch branch atomically with `CARRY_PUSH_TOKEN`, closes the PR, and
-# dispatches `carry.yml` to refresh and publish the stack.
+# Uses `issue_comment` because GitHub always loads `issue_comment` workflows
+# from the repository's default (control) branch, whereas `pull_request_review`
+# loads workflows from the PR's base branch (`carry/review-base/<id>`, which is
+# an upstream commit without Carry's workflows).
+#
+# When the repository owner comments `/carry accept` (or `/carry accept <sha>`)
+# on a `github-actions[bot]` review PR (`carry/review/<id>` ->
+# `carry/review-base/<id>`), this workflow verifies the PR metadata, ref SHA,
+# and `Patch-Id` trailer, leases and updates the configured patch branch
+# atomically with `CARRY_PUSH_TOKEN`, closes the PR, and dispatches `carry.yml`
+# to refresh and publish the stack.
 name: Carry Accept Review
 
 on:
-  pull_request_review:
-    types: [submitted]
+  issue_comment:
+    types: [created]
 
 permissions: {}
 
 jobs:
   accept:
     if: >-
-      github.event.review.state == 'approved' &&
-      github.event.review.author_association == 'OWNER' &&
-      github.event.pull_request.state == 'open' &&
-      github.event.pull_request.user.login == 'github-actions[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'carry/review/') &&
-      startsWith(github.event.pull_request.base.ref, 'carry/review-base/')
+      github.event.issue.pull_request != null && github.event.issue.state ==
+      'open' && github.event.issue.user.login == 'github-actions[bot]' &&
+      github.event.comment.author_association == 'OWNER' &&
+      startsWith(github.event.comment.body, '/carry accept')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -31,7 +34,7 @@ jobs:
       contents: read
       pull-requests: write
     concurrency:
-      group: carry-review-accept-${{ github.event.pull_request.number }}
+      group: carry-review-accept-${{ github.event.issue.number }}
       cancel-in-progress: false
     steps:
       - name: Check out the control branch
@@ -40,34 +43,71 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Validate approved review proposal
+      - name: Validate review proposal acceptance
         id: validate
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-          REVIEW_COMMIT_ID: ${{ github.event.review.commit_id }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
         run: |
           set -euo pipefail
 
-          patch="${PR_HEAD_REF#carry/review/}"
-          if [[ ! "$patch" =~ ^[a-z][a-z0-9-]*$ ]]; then
-            printf 'Invalid patch ID from head ref: %s\n' "$PR_HEAD_REF" >&2
+          trimmed="$(printf '%s' "$COMMENT_BODY" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          pinned_sha=""
+          if [[ "$trimmed" =~ ^/carry[[:space:]]+accept$ ]]; then
+            :
+          elif [[ "$trimmed" =~ ^/carry[[:space:]]+accept[[:space:]]+([0-9a-f]{40})$ ]]; then
+            pinned_sha="${BASH_REMATCH[1]}"
+          else
+            printf 'Comment must be "/carry accept" or "/carry accept <40-hex-sha>"\n' >&2
             exit 1
           fi
-          if [[ "$PR_BASE_REF" != "carry/review-base/${patch}" ]]; then
-            printf 'Unexpected base ref: %s\n' "$PR_BASE_REF" >&2
+
+          pr_json="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+          pr_state="$(jq -r '.state // empty' <<< "$pr_json")"
+          pr_user="$(jq -r '.user.login // empty' <<< "$pr_json")"
+          pr_head_repo="$(jq -r '.head.repo.full_name // empty' <<< "$pr_json")"
+          pr_head_ref="$(jq -r '.head.ref // empty' <<< "$pr_json")"
+          pr_base_ref="$(jq -r '.base.ref // empty' <<< "$pr_json")"
+          pr_body="$(jq -r '.body // empty' <<< "$pr_json")"
+          head_sha="$(jq -r '.head.sha // empty' <<< "$pr_json")"
+
+          if [[ "$pr_state" != "open" || "$pr_user" != "github-actions[bot]" ]]; then
+            printf 'Pull request #%s is not an open github-actions[bot] review PR\n' "$PR_NUMBER" >&2
+            exit 1
+          fi
+          if [[ "$pr_head_repo" != "$GITHUB_REPOSITORY" ]]; then
+            printf 'Pull request #%s head repository %s does not match %s\n' \
+              "$PR_NUMBER" "$pr_head_repo" "$GITHUB_REPOSITORY" >&2
+            exit 1
+          fi
+          if [[ "$pr_head_ref" != carry/review/* ]]; then
+            printf 'Unexpected head ref: %s\n' "$pr_head_ref" >&2
+            exit 1
+          fi
+
+          patch="${pr_head_ref#carry/review/}"
+          if [[ ! "$patch" =~ ^[a-z][a-z0-9-]*$ ]]; then
+            printf 'Invalid patch ID from head ref: %s\n' "$pr_head_ref" >&2
+            exit 1
+          fi
+          if [[ "$pr_base_ref" != "carry/review-base/${patch}" ]]; then
+            printf 'Unexpected base ref: %s\n' "$pr_base_ref" >&2
             exit 1
           fi
           marker="<!-- carry:review:${patch} -->"
-          if [[ "$PR_BODY" != *"$marker"* ]]; then
+          if [[ "$pr_body" != *"$marker"* ]]; then
             printf 'Pull request body is missing marker %s\n' "$marker" >&2
             exit 1
           fi
-          if [[ ! "$REVIEW_COMMIT_ID" =~ ^[0-9a-f]{40}$ ]]; then
-            printf 'Invalid reviewed commit SHA: %s\n' "$REVIEW_COMMIT_ID" >&2
+          if [[ ! "$head_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            printf 'Invalid PR head SHA: %s\n' "$head_sha" >&2
+            exit 1
+          fi
+          if [[ -n "$pinned_sha" && "$pinned_sha" != "$head_sha" ]]; then
+            printf 'Review PR head moved to %s (requested %s); re-review required\n' \
+              "$head_sha" "$pinned_sha" >&2
             exit 1
           fi
 
@@ -85,14 +125,14 @@ jobs:
             gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/carry/review/${patch}" \
             | jq -r '.object.sha'
           )"
-          if [[ "$review_sha" != "$REVIEW_COMMIT_ID" ]]; then
-            printf 'Review branch moved to %s (approved %s); re-review required\n' \
-              "$review_sha" "$REVIEW_COMMIT_ID" >&2
+          if [[ "$review_sha" != "$head_sha" ]]; then
+            printf 'Review branch moved to %s (PR head %s); re-review required\n' \
+              "$review_sha" "$head_sha" >&2
             exit 1
           fi
 
           commit_message="$(
-            gh api "repos/${GITHUB_REPOSITORY}/git/commits/${REVIEW_COMMIT_ID}" \
+            gh api "repos/${GITHUB_REPOSITORY}/git/commits/${head_sha}" \
             | jq -r '.message'
           )"
           trailer_count="$(
@@ -101,7 +141,7 @@ jobs:
           )"
           if [[ "$trailer_count" -ne 1 ]]; then
             printf 'Reviewed commit %s does not carry Patch-Id: %s\n' \
-              "$REVIEW_COMMIT_ID" "$patch" >&2
+              "$head_sha" "$patch" >&2
             exit 1
           fi
 
@@ -116,7 +156,7 @@ jobs:
           {
             printf 'patch=%s\n' "$patch"
             printf 'patch_branch=%s\n' "$patch_branch"
-            printf 'commit=%s\n' "$REVIEW_COMMIT_ID"
+            printf 'commit=%s\n' "$head_sha"
             printf 'repo_id=%s\n' "$repo_id"
             printf 'before_oid=%s\n' "$before_oid"
           } >> "$GITHUB_OUTPUT"
@@ -158,7 +198,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ github.event.issue.number }}
           PATCH_ID: ${{ steps.validate.outputs.patch }}
           PATCH_BRANCH: ${{ steps.validate.outputs.patch_branch }}
           COMMIT_SHA: ${{ steps.validate.outputs.commit }}
