@@ -168,6 +168,22 @@
           "tests/integrations-api.test.ts",
           "tests/locale-parity.test.ts"
         ]
+      ],
+      "jsonRepairs": [
+        {
+          "path": "structure/manifest/surfaces-and-clients.json",
+          "kind": "insert",
+          "key": "path",
+          "entry": {
+            "path": "clients/fx.md",
+            "tier": 5,
+            "title": "fx Client Integration",
+            "scope": "fx private-profile custom connection ownership, loopback-only authentication and settings-size limits.",
+            "documents": [
+              "src/clients/"
+            ]
+          }
+        }
       ]
     },
     {
@@ -340,6 +356,20 @@
           "tests/update/fork-updates.test.ts",
           "tests/ci-workflows/ci-scope-gaps.test.ts"
         ]
+      ],
+      "jsonRepairs": [
+        {
+          "path": "structure/manifest/operations-and-process.json",
+          "kind": "insert",
+          "key": "path",
+          "entry": {
+            "path": "ops/fork-release.md",
+            "tier": 6,
+            "title": "Personal Fork Release",
+            "scope": "Fork candidate verification, publication, update isolation and retention.",
+            "documents": []
+          }
+        }
       ]
     },
     {
