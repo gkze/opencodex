@@ -1,3 +1,5 @@
+> **Bifurcación personal:** las versiones nocturnas y las instrucciones de instalación se documentan en [FORK.md](../FORK.md). A continuación se incluye la documentación del proyecto original.
+
 <p align="center">
   <img src="../assets/banner.png" alt="opencodex — una puerta de enlace local para Codex, Claude Code, Claude Desktop, Grok Build y más" width="100%">
 </p>

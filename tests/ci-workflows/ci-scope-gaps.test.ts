@@ -93,7 +93,7 @@ describe("an edit to the setup action alone", () => {
 // Keep runtime and test-runner role selection distinct even when package.json pins both to 1.5.0.
 // Check the active setup at each test command, so a later role switch cannot evade the guard.
 const runsBunTests = (step: Step): boolean =>
-  /\bbun\s+test\b|\bbun\s+run\s+test(?::changed)?(?:\s|$)|\bbun\s+(?:run\s+)?scripts\/test\.ts\b|scripts\/ci\/run-(?:bun|changed|named)-tests?(?:-batches)?\.sh|scripts\/ci\/netns-parity-e2e\.ts|native\/ocx-e2e\/vectors\/js-semantics\/generate\.ts\s+--check/.test(
+  /\bbun\s+test\b|\bbun\s+run\s+test(?::changed)?(?:\s|$)|\bbun\s+(?:run\s+)?scripts\/test\.ts\b|scripts\/ci\/run-(?:bun|changed|named)-tests?(?:-batches)?\.sh|scripts\/ci\/netns-parity-e2e\.ts|native\/ocx-e2e\/vectors\/js-semantics\/generate\.ts\s+--check|\bbun\s+(?:run\s+)?scripts\/fork\/orchestrator\/worker\.ts\s+verify\b/.test(
     (step.run ?? "").split("\n").filter(line => !line.trimStart().startsWith("#")).join("\n"),
   );
 const workflowJobs = new Map(readdirSync(repoPath(".github", "workflows"))
@@ -107,9 +107,10 @@ describe("CI Bun roles", () => {
   test("recognizes direct tests, both suite wrappers, and keeps Swift tests on runtime", () => {
     for (const run of ["bun test --isolate tests", "bun run test", "bun run test:changed",
       "bun scripts/test.ts", "bun run scripts/test.ts", "bash scripts/ci/run-bun-test-batches.sh 1/4", "bash scripts/ci/run-named-tests.sh",
-      "bun scripts/ci/netns-parity-e2e.ts"]) {
+      "bun scripts/ci/netns-parity-e2e.ts", "bun scripts/fork/orchestrator/worker.ts verify"]) {
       expect(runsBunTests({ run })).toBeTrue();
     }
+    expect(runsBunTests({ run: "bun scripts/fork/orchestrator/worker.ts prepare" })).toBeFalse();
     expect(runsBunTests({ run: "bun run test:macos" })).toBeFalse();
     expect(runsBunTests({ run: "# bun run test" })).toBeFalse();
   });
