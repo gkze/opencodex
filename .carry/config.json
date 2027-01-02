@@ -83,6 +83,11 @@
           "bun",
           "run",
           "structure:check"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ]
     },
@@ -107,6 +112,11 @@
           "bun",
           "run",
           "structure:check"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ],
       "jsonRepairs": [
@@ -142,6 +152,11 @@
           "test",
           "tests/routing/router-combo-failover-classification.test.ts",
           "tests/lib/failure-attribution.test.ts"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ]
     },
@@ -187,6 +202,11 @@
           "tests/fr-localization.test.ts",
           "tests/integrations-api.test.ts",
           "tests/locale-parity.test.ts"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ],
       "jsonRepairs": [
@@ -220,6 +240,11 @@
           "bun",
           "test",
           "tests/providers/provider-model-aliases.test.ts"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ]
     },
@@ -237,6 +262,11 @@
           "bun",
           "test",
           "tests/adapters/openai/openai-chat-qwen38-leading-system.test.ts"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ]
     },
@@ -302,6 +332,11 @@
           "gui",
           "--isolate",
           "tests/claude-code-fast-mode.test.tsx"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ],
       "requires": [
@@ -332,6 +367,11 @@
           "gui",
           "--isolate",
           "tests/app-titlebar.test.tsx"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ]
     },
@@ -359,6 +399,11 @@
           "gui",
           "--isolate",
           "tests/native-scrollbars.test.ts"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ]
     },
@@ -385,6 +430,11 @@
           "bun",
           "run",
           "structure:check"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ],
       "jsonRepairs": [
@@ -419,6 +469,11 @@
           "tests/adapters/dsh-account-adapter.test.ts",
           "tests/oauth/dsh-browser.test.ts",
           "tests/oauth/dsh-login.test.ts"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ],
       "requires": [
@@ -443,6 +498,11 @@
           "tests/clients/client-lifecycle-lock.test.ts",
           "tests/claude-integration/claude-desktop-remote-hub.test.ts",
           "tests/ci-workflows/test-runner.test.ts"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ]
     }
