@@ -17,6 +17,16 @@
         "bun",
         "install"
       ]
+    },
+    {
+      "paths": [
+        "structure/INDEX.md"
+      ],
+      "command": [
+        "bun",
+        "run",
+        "structure:index"
+      ]
     }
   ],
   "patches": [
