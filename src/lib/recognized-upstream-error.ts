@@ -6,6 +6,22 @@ const CLIENT_ERROR_STATUS: Record<string, 400 | 401 | 403 | 404> = {
   not_found_error: 404,
 };
 
+/**
+ * A provider's own report that the ACCOUNT is suspended (Fireworks, 2026-09-24: HTTP 412 with a
+ * null code and "Account <id> is suspended, possibly due to reaching the monthly spending limit
+ * or failure to pay past invoices."). This is account state, so another combo target can serve
+ * the request.
+ *
+ * Both halves are required. A bare 412 is an ordinary precondition failure and keeps its generic
+ * handling, and the wording alone proves nothing on any other status: a 400/422 body can echo
+ * prompt text back (#7625).
+ */
+const ACCOUNT_SUSPENDED_PATTERN = /\baccount\s+\S{1,128}\s+is suspended\b/i;
+
+export function isProviderAccountSuspension(status: number | undefined, message: string): boolean {
+  return status === 412 && message.length <= 16_384 && ACCOUNT_SUSPENDED_PATTERN.test(message);
+}
+
 /** Narrow structured classes carried through a synthesized bare-error terminal. */
 export function recognizedUpstreamError(error: { type?: unknown; code?: unknown }):
   { type: string; code: string; httpStatus: 400 | 401 | 403 | 404 | 429 | 503 } | undefined {

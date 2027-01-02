@@ -1,6 +1,6 @@
 import { replayRefusalVerdict } from "./upstream-retry";
-import { recognizedUpstreamError } from "./recognized-upstream-error";
-export { recognizedUpstreamError } from "./recognized-upstream-error";
+import { recognizedUpstreamError, isProviderAccountSuspension } from "./recognized-upstream-error";
+export { recognizedUpstreamError, isProviderAccountSuspension } from "./recognized-upstream-error";
 import { formatRetryAfterAdvice, parseRetryAfterFromMessage } from "./retry-delay";
 import { isMetaMusePlanFailure, META_MUSE_PLAN_REFUSAL_MESSAGE } from "../providers/meta-muse-plan-refusal";
 
@@ -498,7 +498,7 @@ export function classifyError(status: number, type: string, message: string): Oc
     text.includes("account quota exceeded") ||
     text.includes("monthly quota exceeded") ||
     text.includes("weekly quota exceeded") ||
-    text.includes("daily quota exceeded")
+    text.includes("daily quota exceeded") || isProviderAccountSuspension(status, message)
   ) {
     return { message, type: "insufficient_quota", code: "insufficient_quota" };
   }
