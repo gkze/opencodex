@@ -256,6 +256,11 @@
           "test",
           "tests/service/launchd-repair.test.ts",
           "tests/service/service.test.ts"
+        ],
+        [
+          "bun",
+          "test",
+          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ]
     },
