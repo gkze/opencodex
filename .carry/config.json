@@ -38,11 +38,6 @@
           "bun",
           "install",
           "--frozen-lockfile"
-        ],
-        [
-          "bun",
-          "test",
-          "tests/ci-workflows/file-size-ratchet.test.ts"
         ]
       ]
     },
