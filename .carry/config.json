@@ -78,6 +78,11 @@
           "bun",
           "test",
           "tests/ci-workflows/compatibility-version.test.ts"
+        ],
+        [
+          "bun",
+          "run",
+          "structure:check"
         ]
       ]
     },
@@ -97,6 +102,11 @@
           "bun",
           "test",
           "tests/ci-workflows/git-install-prepare.test.ts"
+        ],
+        [
+          "bun",
+          "run",
+          "structure:check"
         ]
       ],
       "jsonRepairs": [
@@ -365,6 +375,11 @@
           "test",
           "tests/update/fork-updates.test.ts",
           "tests/ci-workflows/ci-scope-gaps.test.ts"
+        ],
+        [
+          "bun",
+          "run",
+          "structure:check"
         ]
       ],
       "jsonRepairs": [
